@@ -6,8 +6,23 @@ CALCULA (construtec_hr_payroll_19, al validar recibos); en Community es un espej
 de empleados y sirve para costear el trabajo de un técnico en un ticket. Cada Puesto (`hr.job`) tiene UN nivel;
 un nivel puede agrupar varios puestos. Los costos son del grupo "Costos de personal"."""
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 GRUPO_COSTOS = 'construtec_account_payment_order_19.group_costos_personal'
+# Contexto con el que la sincronización de Community (el único que puede escribir ahí) pasa el candado.
+CTX_SYNC = 'construtec_nivel_sync'
+
+
+def _enterprise_manda(env):
+    """En Community (rol Solicitante) los niveles de puesto son un espejo: manda Enterprise."""
+    return env.company.payment_order_role == 'solicitante' and not env.context.get(CTX_SYNC)
+
+
+def _bloquear_si_espejo(env):
+    if _enterprise_manda(env):
+        raise UserError(env._(
+            'Los niveles de puesto se administran en Enterprise y llegan aquí con la sincronización. '
+            'Cámbialo allá y usa "Sincronizar ahora".'))
 
 
 class HrNivelPuesto(models.Model):
@@ -54,8 +69,28 @@ class HrNivelPuesto(models.Model):
     periodo_desde = fields.Date(string='Período desde', groups=GRUPO_COSTOS, readonly=True)
     periodo_hasta = fields.Date(string='Período hasta', groups=GRUPO_COSTOS, readonly=True)
 
+    solo_lectura = fields.Boolean(compute='_compute_solo_lectura')
+
     _name_uniq = models.Constraint(
         'unique(name, company_id)', 'Ya existe un nivel de puesto con ese nombre en la compañía.')
+
+    def _compute_solo_lectura(self):
+        espejo = _enterprise_manda(self.env)
+        for nivel in self:
+            nivel.solo_lectura = espejo
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        _bloquear_si_espejo(self.env)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        _bloquear_si_espejo(self.env)
+        return super().write(vals)
+
+    def unlink(self):
+        _bloquear_si_espejo(self.env)
+        return super().unlink()
 
     @api.depends('job_ids')
     def _compute_job_count(self):
@@ -70,3 +105,20 @@ class HrJob(models.Model):
         'hr.nivel.puesto', string='Nivel de puesto', index=True, ondelete='set null',
         help='Cada puesto tiene un solo nivel; varios puestos pueden compartirlo. De él sale el costo '
              'promedio con el que se costea el trabajo de un técnico. Se define en Enterprise.')
+    nivel_solo_lectura = fields.Boolean(compute='_compute_nivel_solo_lectura')
+
+    def _compute_nivel_solo_lectura(self):
+        espejo = _enterprise_manda(self.env)
+        for puesto in self:
+            puesto.nivel_solo_lectura = espejo
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(v.get('nivel_puesto_id') for v in vals_list):
+            _bloquear_si_espejo(self.env)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if 'nivel_puesto_id' in vals:
+            _bloquear_si_espejo(self.env)
+        return super().write(vals)

@@ -78,3 +78,7 @@ En producción de Enterprise 73 de 74 empleados activos estaban sin distribució
 - **`hr.department.write()`**: al capturar o cambiar la distribución de un departamento se rellena a sus empleados que no tienen (los que ya tienen no se tocan).
 - **Acción de la lista de empleados** "Heredar distribución analítica del departamento" (`action_heredar_distribucion_departamento`, grupo RR.HH.): lo mismo para los seleccionados; avisa cuántos no tienen departamento.
 - Un empleado **sin departamento** no puede heredar nada: hay que asignarle departamento primero.
+
+
+## Nivel de puesto: manda Enterprise (2026-11-27)
+El catálogo existe en las dos instalaciones, pero **Enterprise es la fuente**. En Community (`payment_order_role = solicitante`) `hr.nivel.puesto` es un espejo: crear/editar/borrar un nivel o asignar `hr.job.nivel_puesto_id` a mano lanza un UserError (`_bloquear_si_espejo`) y las vistas quedan de solo lectura (`solo_lectura`/`nivel_solo_lectura`). Solo la sincronización (`_sync_niveles_puesto`, que corre con el contexto `construtec_nivel_sync=True`) escribe ahí. En Enterprise (procesador) no hay candado.

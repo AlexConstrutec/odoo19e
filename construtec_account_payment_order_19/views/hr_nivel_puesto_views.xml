@@ -28,9 +28,10 @@
                     <widget name="web_ribbon" title="Archivado" bg_color="text-bg-danger" invisible="active"/>
                     <field name="active" invisible="1"/>
                     <field name="currency_id" invisible="1"/>
+                    <field name="solo_lectura" invisible="1"/>
                     <div class="oe_title">
                         <label for="name"/>
-                        <h1><field name="name" placeholder="Ej. Técnico Senior"/></h1>
+                        <h1><field name="name" placeholder="Ej. Técnico Senior" readonly="solo_lectura"/></h1>
                     </div>
                     <group>
                         <field name="company_id" groups="base.group_multi_company"/>
@@ -88,7 +89,8 @@
         <field name="inherit_id" ref="hr.view_hr_job_form"/>
         <field name="arch" type="xml">
             <field name="department_id" position="after">
-                <field name="nivel_puesto_id" options="{'no_create': True}"/>
+                <field name="nivel_solo_lectura" invisible="1"/>
+                <field name="nivel_puesto_id" options="{'no_create': True}" readonly="nivel_solo_lectura"/>
             </field>
         </field>
     </record>
