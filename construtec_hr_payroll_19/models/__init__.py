@@ -13,3 +13,4 @@ from . import hr_payslip
 from . import hr_payslip_prestaciones
 from . import account_payment
 from . import account_move
+from . import hr_nivel_puesto

@@ -70,6 +70,25 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         help='Costo por Plan + costo real de las requisiciones + costos directos. Se calcula aquí con '
              'los datos de Enterprise (desde 2026-11-17 ya no es un valor empujado), así nunca queda '
              'desfasado respecto a las facturas y pagos.')
+    # Precio de venta (2026-11-17, F4): margen e IVA los define el ticket en Community y llegan; el monto del
+    # margen (si hay porcentaje) y el precio se calculan AQUÍ con el costo de Enterprise.
+    margen_porcentaje = fields.Float(
+        string='Margen (%)', digits=(16, 2),
+        help='Porcentaje de margen definido en el ticket (Community). Si tiene valor, manda.')
+    margen_monto = fields.Monetary(
+        string='Margen (monto)', currency_field='currency_id', compute='_compute_margen_monto',
+        store=True, readonly=False,
+        help='Con porcentaje: Costo Total x porcentaje (calculado aquí). Sin porcentaje: el monto fijo '
+             'que mandó Community.')
+    precio_sin_iva = fields.Monetary(
+        string='Precio sin IVA', currency_field='currency_id', compute='_compute_precio', store=True,
+        help='Costo Total + margen.')
+    iva_monto = fields.Monetary(
+        string='IVA (monto)', currency_field='currency_id',
+        help='IVA como monto en dinero, digitado en el ticket (Community).')
+    precio_total = fields.Monetary(
+        string='Precio Total', currency_field='currency_id', compute='_compute_precio', store=True,
+        help='Costo Total + margen + IVA.')
     # Costeo real (2026-10-27): calculado AQUÍ desde las requisiciones vinculadas (que ya traen su
     # costo por facturas y traslados), no empujado desde Community - así quien factura ve siempre
     # el costo real actual. Solo cuentan requisiciones Aprobadas/Aplicadas/Liquidadas.
@@ -198,6 +217,20 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         for rec in self:
             rec.costo_general = rec.costo_plan + rec.costo_real + rec.costo_intervenciones
 
+    @api.depends('costo_general', 'margen_porcentaje')
+    def _compute_margen_monto(self):
+        for rec in self:
+            if rec.margen_porcentaje:
+                rec.margen_monto = rec.costo_general * rec.margen_porcentaje / 100.0
+            else:
+                rec.margen_monto = rec.margen_monto
+
+    @api.depends('costo_general', 'margen_monto', 'iva_monto')
+    def _compute_precio(self):
+        for rec in self:
+            rec.precio_sin_iva = rec.costo_general + rec.margen_monto
+            rec.precio_total = rec.precio_sin_iva + rec.iva_monto
+
     @api.depends('costo_general', 'costo_real', 'child_ids.costo_general', 'child_ids.costo_real')
     def _compute_costo_proyecto(self):
         for rec in self:
@@ -295,6 +328,9 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         # Calculados aquí desde 2026-11-17: se ignora lo que Community mande (versiones viejas aún lo envían).
         vals.pop('costo_total', None)
         vals.pop('costo_general', None)
+        # Con porcentaje, el monto del margen lo calcula Enterprise con SU costo (no el de Community).
+        if vals.get('margen_porcentaje'):
+            vals.pop('margen_monto', None)
         if not vals.get('company_id'):
             vals['company_id'] = self.env.company.id
         self._resolve_analytic_enterprise_ref(vals)

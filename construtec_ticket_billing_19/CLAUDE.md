@@ -215,3 +215,10 @@ Al reenviar un ticket, Community manda sus requisiciones (`refs`) y Enterprise s
 
 ## Aviso al elegir un ticket en Hecho (2026-11-17, F2)
 Un ticket en Hecho ya no debería recibir requisiciones nuevas, pero **solo se avisa, no se bloquea**: al elegir el ticket sale un aviso emergente y, mientras la requisición esté en Borrador, una franja amarilla en el formulario (`ticket_cerrado`). Las requisiciones ya en curso siguen recibiendo pagos, facturas y traslados. Community usa `ticket_id.closed`; Enterprise (solo requisiciones creadas allá) usa `ticket_mirror_id.is_closed`.
+
+## F4: margen, IVA y precio de venta del ticket (2026-11-17, field_service v19.0.1.17.0 / espejo v19.0.1.11.0)
+- Campos del ticket (`helpdesk.ticket`): `margen_porcentaje` (%), `margen_monto`, `precio_sin_iva` (= costo total + margen), `iva_monto` (**se digita**, no se calcula) y `precio_total` (= costo total + margen + IVA, campo aparte).
+- **Manda el porcentaje**: con `margen_porcentaje` el monto = `costo_general` x % y sigue al costo cuando este cambia; el campo monto sale de solo lectura y, si alguien escribe uno por código/API, `write()` lo corrige. Sin porcentaje, `margen_monto` es un monto fijo que no sigue al costo. Márgenes e IVA no pueden ser negativos.
+- Editan margen e IVA Jefe de equipo o superior (`can_edit_service_metrics`); se ven donde se ve el costo total.
+- **Enterprise**: Community empuja `margen_porcentaje`, `margen_monto` e `iva_monto`; el espejo calcula `margen_monto` (si hay %), `precio_sin_iva` y `precio_total` con **su propio** costo (ignora el monto empujado cuando hay %), así el precio nunca queda desfasado de las facturas y pagos. Orden de despliegue: Enterprise primero.
+- Pendiente: precio total del proyecto (padre + hijos) y F5, aviso de costos cerrados al facturar.

@@ -40,3 +40,5 @@ access_hr_isr_retencion_manager,hr.isr.retencion.manager,model_hr_isr_retencion,
 access_hr_isr_retencion_line_user,hr.isr.retencion.line.user,model_hr_isr_retencion_line,base.group_user,1,1,1,0
 access_hr_isr_retencion_line_hr_user,hr.isr.retencion.line.hr_user,model_hr_isr_retencion_line,hr.group_hr_user,1,1,1,1
 access_hr_isr_retencion_line_manager,hr.isr.retencion.line.manager,model_hr_isr_retencion_line,hr.group_hr_manager,1,1,1,1
+access_hr_nivel_puesto_costo_costos,hr.nivel.puesto.costo.costos,model_hr_nivel_puesto_costo,construtec_account_payment_order_19.group_costos_personal,1,0,0,0
+access_hr_nivel_puesto_costo_payroll_manager,hr.nivel.puesto.costo.payroll_manager,model_hr_nivel_puesto_costo,hr_payroll.group_hr_payroll_manager,1,1,1,1

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Niveles de puesto (2026-11-24): catálogo con el costo promedio de nómina. -->
+    <record id="hr_nivel_puesto_view_list" model="ir.ui.view">
+        <field name="name">hr.nivel.puesto.list</field>
+        <field name="model">hr.nivel.puesto</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="job_count"/>
+                <field name="empleados_promedio"/>
+                <field name="costo_promedio" sum="Total"/>
+                <field name="costo_promedio_dia"/>
+                <field name="costo_promedio_hora"/>
+                <field name="periodo_hasta" string="Último período"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hr_nivel_puesto_view_form" model="ir.ui.view">
+        <field name="name">hr.nivel.puesto.form</field>
+        <field name="model">hr.nivel.puesto</field>
+        <field name="arch" type="xml">
+            <form>
+                <header/>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivado" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="Ej. Técnico Senior"/></h1>
+                    </div>
+                    <group>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                    <group string="Costo promedio vigente" groups="construtec_account_payment_order_19.group_costos_personal">
+                        <group>
+                            <field name="costo_promedio" class="fw-bold"/>
+                            <field name="costo_promedio_dia"/>
+                            <field name="costo_promedio_hora"/>
+                            <field name="empleados_promedio"/>
+                            <field name="periodo_desde"/>
+                            <field name="periodo_hasta"/>
+                        </group>
+                        <group>
+                            <field name="salario_promedio"/>
+                            <field name="bonificacion_fija_promedio"/>
+                            <field name="bonificacion_incentivo_promedio"/>
+                            <field name="cargas_patronales_promedio"/>
+                            <field name="reservas_promedio"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Puestos" name="puestos">
+                            <field name="job_ids" readonly="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="department_id"/>
+                                    <field name="no_of_employee"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hr_nivel_puesto_action" model="ir.actions.act_window">
+        <field name="name">Niveles de puesto</field>
+        <field name="res_model">hr.nivel.puesto</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="hr_nivel_puesto_menu"
+              name="Niveles de puesto"
+              parent="hr.menu_human_resources_configuration"
+              action="hr_nivel_puesto_action"
+              sequence="45"
+              groups="hr.group_hr_manager"/>
+
+    <!-- El puesto muestra su nivel (se define en Enterprise; en Community llega con la sincronización). -->
+    <record id="hr_job_view_form_nivel_puesto" model="ir.ui.view">
+        <field name="name">hr.job.form.nivel.puesto</field>
+        <field name="model">hr.job</field>
+        <field name="inherit_id" ref="hr.view_hr_job_form"/>
+        <field name="arch" type="xml">
+            <field name="department_id" position="after">
+                <field name="nivel_puesto_id" options="{'no_create': True}"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="hr_job_view_tree_nivel_puesto" model="ir.ui.view">
+        <field name="name">hr.job.list.nivel.puesto</field>
+        <field name="model">hr.job</field>
+        <field name="inherit_id" ref="hr.view_hr_job_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="nivel_puesto_id" optional="show"/>
+            </field>
+        </field>
+    </record>
+</odoo>

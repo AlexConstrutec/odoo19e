@@ -32,3 +32,12 @@ No other `construtec_*` module depends on this one being anything other than wha
 ```
 
 See `..\CLAUDE.md` for the disposable-test-DB verification workflow.
+
+## Nivel de puesto: costo promedio de nómina (2026-11-24, v19.0.1.1.0)
+El catálogo (`hr.nivel.puesto`) y `hr.job.nivel_puesto_id` viven en `construtec_account_payment_order_19` (para existir también en Community; este módulo ahora **depende** de él). Aquí está lo que necesita nómina:
+- **Cuándo se calcula**: al validar recibos (`hr.payslip.action_payslip_done`), para el período de esos recibos. Es auxiliar: si fallara, la nómina se valida igual (punto de guardado + log). Botón **Recalcular** (en el nivel y como acción de lista) con el último período validado.
+- **Qué se promedia** (por persona y por período, solo recibos **con salario base**, o sea la nómina regular; no horas extra, bonificaciones ni prestaciones): `BASIC` salario, `BOFIJ` bonificación fija, `BONIN` bonificación incentivo, cargas patronales (`IGSS PAT`, `CIGSSPAT`, `IRTRA`, `INTECAP`) y reservas (`BONO14`, `AGUINALDO`, `INDM`, `VACAC`). Los códigos están en `CODIGOS_COSTO` (`models/hr_nivel_puesto.py`).
+- **Período**: cada recibo se lleva a **mes** (quincena x2, mensual x1, `_factor_mensual`); día y hora usan los divisores de la compañía del módulo compartido (22 y 8 por defecto).
+- **Se promedia el período completo** (todos los recibos validados de esas fechas, de todas las nóminas/departamentos), no solo la nómina que se cerró. Cada período queda en `hr.nivel.puesto.costo` (único por nivel y período, historial); el nivel muestra el **más reciente** y recalcular uno viejo no lo pisa.
+- **Permisos**: los costos del nivel y el historial son del grupo "Costos de personal"; recalcular y editar el historial, `hr_payroll.group_hr_payroll_manager`.
+- Probado en `enterprise_test_4_noviembre` con 55 recibos reales (16-31 oct 2026, 2 niveles de prueba). Los niveles y su asignación a los 56 puestos se capturan a mano; después, "Recalcular".

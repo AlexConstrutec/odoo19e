@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Nivel de puesto en Enterprise (2026-11-24): el catálogo vive en construtec_account_payment_order_19;
+         aquí se agrega lo que depende de la nómina: recalcular y el historial por período. -->
+    <record id="hr_nivel_puesto_view_form_nomina" model="ir.ui.view">
+        <field name="name">hr.nivel.puesto.form.nomina</field>
+        <field name="model">hr.nivel.puesto</field>
+        <field name="inherit_id" ref="construtec_account_payment_order_19.hr_nivel_puesto_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_recalcular" type="object" string="Recalcular"
+                        groups="hr_payroll.group_hr_payroll_manager"
+                        help="Recalcula con el último período que tenga recibos validados."/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Historial por período" name="historial"
+                      groups="construtec_account_payment_order_19.group_costos_personal">
+                    <field name="costo_ids" readonly="1">
+                        <list>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                            <field name="empleados"/>
+                            <field name="salario"/>
+                            <field name="bonificacion_fija"/>
+                            <field name="bonificacion_incentivo"/>
+                            <field name="cargas_patronales"/>
+                            <field name="reservas"/>
+                            <field name="costo_mensual" sum="Total"/>
+                            <field name="costo_dia"/>
+                            <field name="costo_hora"/>
+                            <field name="currency_id" column_invisible="1"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Acción de lista: recalcular todos los niveles con el último período validado. -->
+    <record id="hr_nivel_puesto_action_recalcular" model="ir.actions.server">
+        <field name="name">Recalcular costo promedio</field>
+        <field name="model_id" ref="construtec_account_payment_order_19.model_hr_nivel_puesto"/>
+        <field name="binding_model_id" ref="construtec_account_payment_order_19.model_hr_nivel_puesto"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="group_ids" eval="[(4, ref('hr_payroll.group_hr_payroll_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_recalcular()</field>
+    </record>
+</odoo>

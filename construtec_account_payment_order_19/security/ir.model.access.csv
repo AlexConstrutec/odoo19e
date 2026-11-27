@@ -15,3 +15,6 @@ access_account_payment_order_export_transferencia_wizard_user,account.payment.or
 access_account_payment_order_bulk_import_wizard_user,account.payment.order.bulk.import.wizard.user,model_account_payment_order_bulk_import_wizard,base.group_user,1,1,1,1
 access_account_payment_order_bulk_import_wizard_line_user,account.payment.order.bulk.import.wizard.line.user,model_account_payment_order_bulk_import_wizard_line,base.group_user,1,1,1,1
 access_account_payment_order_aplicar_wizard_user,account.payment.order.aplicar.wizard.user,model_account_payment_order_aplicar_wizard,base.group_user,1,1,1,1
+access_hr_nivel_puesto_hr_user,hr.nivel.puesto.hr_user,model_hr_nivel_puesto,hr.group_hr_user,1,0,0,0
+access_hr_nivel_puesto_hr_manager,hr.nivel.puesto.hr_manager,model_hr_nivel_puesto,hr.group_hr_manager,1,1,1,1
+access_hr_nivel_puesto_costos,hr.nivel.puesto.costos,model_hr_nivel_puesto,construtec_account_payment_order_19.group_costos_personal,1,0,0,0

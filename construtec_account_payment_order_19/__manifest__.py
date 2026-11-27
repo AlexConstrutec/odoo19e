@@ -41,6 +41,7 @@
         'views/hr_employee_views.xml',
         'views/hr_department_analytic_views.xml',
         'views/hr_employee_costo_views.xml',
+        'views/hr_nivel_puesto_views.xml',
         'data/hr_distribucion_departamento_action.xml',
         'views/res_partner_views.xml',
         'views/res_partner_bank_views.xml',

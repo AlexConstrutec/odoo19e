@@ -1,0 +1,157 @@
+# License LGPL-3.0
+"""Costo promedio por nivel de puesto, calculado con la nómina (2026-11-24).
+
+El catálogo (`hr.nivel.puesto`) y el campo `hr.job.nivel_puesto_id` viven en `construtec_account_payment_order_19`
+para existir también en Community. Aquí está lo que solo tiene sentido con nómina: al validar los recibos de un
+período se promedia lo que cuesta el personal de cada nivel (salario, bonificación fija, bonificación incentivo,
+cargas patronales y reservas), por mes, por día y por hora, y cada período queda en un historial."""
+import logging
+from collections import defaultdict
+
+from odoo import fields, models
+
+_logger = logging.getLogger(__name__)
+
+# Reglas de nómina que alimentan cada componente (códigos de `hr.salary.rule`).
+CODIGOS_COSTO = {
+    'salario': ('BASIC',),
+    'bonificacion_fija': ('BOFIJ',),
+    'bonificacion_incentivo': ('BONIN',),
+    'cargas_patronales': ('IGSS PAT', 'CIGSSPAT', 'IRTRA', 'INTECAP'),
+    'reservas': ('BONO14', 'AGUINALDO', 'INDM', 'VACAC'),
+}
+COMPONENTES = tuple(CODIGOS_COSTO)
+DIAS_MES_DEFECTO = 22.0
+HORAS_DIA_DEFECTO = 8.0
+
+
+class HrNivelPuesto(models.Model):
+    _inherit = 'hr.nivel.puesto'
+
+    costo_ids = fields.One2many('hr.nivel.puesto.costo', 'nivel_id', string='Historial por período')
+
+    def _factor_mensual(self, date_from, date_to):
+        """Cuántos recibos como este caben en un mes: 2 si es quincena, 1 si es mensual."""
+        dias = (date_to - date_from).days + 1
+        if 13 <= dias <= 16:
+            return 2.0
+        if 27 <= dias <= 31:
+            return 1.0
+        return 30.0 / dias if dias > 0 else 1.0
+
+    def _divisores(self, company):
+        """Días hábiles por mes y horas por día de la compañía (módulo compartido; 22 y 8 por defecto)."""
+        company = company.sudo()
+        dias = company['costo_dias_mes'] if 'costo_dias_mes' in company._fields else 0.0
+        horas = company['costo_horas_dia'] if 'costo_horas_dia' in company._fields else 0.0
+        return dias or DIAS_MES_DEFECTO, horas or HORAS_DIA_DEFECTO
+
+    def _recalcular_periodo(self, date_from, date_to):
+        """Promedia por nivel TODOS los recibos de salario ya validados de ese período (no solo los de una
+        nómina: cada departamento tiene la suya y un nivel puede estar en varias). Solo cuentan recibos con
+        salario base, o sea, la nómina regular y no las de horas extra, bonificaciones o prestaciones.
+        Devuelve cuántos niveles se actualizaron."""
+        slips = self.env['hr.payslip'].sudo().search([
+            ('date_from', '=', date_from), ('date_to', '=', date_to),
+            ('state', 'in', ('validated', 'paid'))])
+        por_nivel = defaultdict(list)
+        for slip in slips:
+            nivel = slip.employee_id.sudo().job_id.nivel_puesto_id
+            if not nivel:
+                continue
+            valores = {
+                componente: sum(slip.line_ids.filtered(lambda l, c=codigos: l.code in c).mapped('total'))
+                for componente, codigos in CODIGOS_COSTO.items()}
+            if not valores['salario']:
+                continue
+            factor = self._factor_mensual(slip.date_from, slip.date_to)
+            por_nivel[nivel].append({c: v * factor for c, v in valores.items()})
+        for nivel, filas in por_nivel.items():
+            nivel._guardar_promedio(date_from, date_to, filas)
+        return len(por_nivel)
+
+    def _guardar_promedio(self, date_from, date_to, filas):
+        self.ensure_one()
+        n = len(filas)
+        promedio = {c: sum(f[c] for f in filas) / n for c in COMPONENTES}
+        mensual = sum(promedio.values())
+        dias, horas = self._divisores(self.company_id or self.env.company)
+        vals = {
+            'empleados': n, 'costo_mensual': mensual, 'costo_dia': mensual / dias,
+            'costo_hora': mensual / dias / horas, **promedio}
+        linea = self.sudo().costo_ids.filtered(lambda l: l.date_from == date_from and l.date_to == date_to)
+        if linea:
+            linea.write(vals)
+        else:
+            self.env['hr.nivel.puesto.costo'].sudo().create(
+                dict(vals, nivel_id=self.id, date_from=date_from, date_to=date_to))
+        # El nivel muestra el período más reciente; recalcular uno viejo no lo pisa.
+        nivel = self.sudo()
+        if not nivel.periodo_hasta or date_to >= nivel.periodo_hasta:
+            nivel.write({
+                'costo_promedio': mensual, 'costo_promedio_dia': vals['costo_dia'],
+                'costo_promedio_hora': vals['costo_hora'], 'empleados_promedio': n,
+                'salario_promedio': promedio['salario'],
+                'bonificacion_fija_promedio': promedio['bonificacion_fija'],
+                'bonificacion_incentivo_promedio': promedio['bonificacion_incentivo'],
+                'cargas_patronales_promedio': promedio['cargas_patronales'],
+                'reservas_promedio': promedio['reservas'],
+                'periodo_desde': date_from, 'periodo_hasta': date_to})
+
+    def action_recalcular(self):
+        """Recalcula con el último período que tenga recibos validados de personal de estos niveles."""
+        ultimo = self.env['hr.payslip'].sudo().search([
+            ('state', 'in', ('validated', 'paid')),
+            ('employee_id.job_id.nivel_puesto_id', 'in', (self or self.search([])).ids)],
+            order='date_to desc, id desc', limit=1)
+        if not ultimo:
+            mensaje = self.env._('No hay recibos validados de personal con nivel de puesto.')
+            tipo = 'warning'
+        else:
+            n = self._recalcular_periodo(ultimo.date_from, ultimo.date_to)
+            mensaje = self.env._('%(n)s nivel(es) actualizados con el período %(a)s a %(b)s.',
+                                 n=n, a=ultimo.date_from, b=ultimo.date_to)
+            tipo = 'success'
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'message': mensaje, 'type': tipo, 'sticky': False}}
+
+
+class HrNivelPuestoCosto(models.Model):
+    _name = 'hr.nivel.puesto.costo'
+    _description = 'Costo promedio de un nivel de puesto en un período de nómina'
+    _order = 'date_to desc, id desc'
+
+    nivel_id = fields.Many2one('hr.nivel.puesto', string='Nivel de puesto', required=True,
+                               ondelete='cascade', index=True)
+    currency_id = fields.Many2one(related='nivel_id.currency_id')
+    date_from = fields.Date(string='Desde', required=True)
+    date_to = fields.Date(string='Hasta', required=True)
+    empleados = fields.Integer(string='Personas', help='Cuántos recibos entraron en el promedio.')
+    salario = fields.Monetary(string='Salario', currency_field='currency_id')
+    bonificacion_fija = fields.Monetary(string='Bonificación fija', currency_field='currency_id')
+    bonificacion_incentivo = fields.Monetary(string='Bonificación incentivo', currency_field='currency_id')
+    cargas_patronales = fields.Monetary(string='Cargas patronales', currency_field='currency_id')
+    reservas = fields.Monetary(string='Reservas', currency_field='currency_id')
+    costo_mensual = fields.Monetary(string='Costo mensual', currency_field='currency_id')
+    costo_dia = fields.Monetary(string='Costo por día', currency_field='currency_id')
+    costo_hora = fields.Monetary(string='Costo por hora', currency_field='currency_id')
+
+    _periodo_uniq = models.Constraint(
+        'unique(nivel_id, date_from, date_to)', 'Ya hay un promedio de ese nivel para ese período.')
+
+
+class HrPayslip(models.Model):
+    _inherit = 'hr.payslip'
+
+    def action_payslip_done(self):
+        """Al validar recibos se recalcula el promedio de cada nivel para los períodos afectados. Es un
+        cálculo auxiliar: si fallara, la nómina se valida igual."""
+        res = super().action_payslip_done()
+        try:
+            # Punto de guardado: un error de SQL aquí no debe abortar la transacción de la nómina.
+            with self.env.cr.savepoint():
+                for date_from, date_to in {(s.date_from, s.date_to) for s in self}:
+                    self.env['hr.nivel.puesto'].sudo()._recalcular_periodo(date_from, date_to)
+        except Exception:  # noqa: BLE001 - nunca bloquear la validación de la nómina
+            _logger.exception('No se pudo recalcular el costo promedio por nivel de puesto')
+        return res
