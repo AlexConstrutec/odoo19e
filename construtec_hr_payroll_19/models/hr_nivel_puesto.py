@@ -25,6 +25,9 @@ COMPONENTES = tuple(CODIGOS_COSTO)
 # validados/contabilizados (Borrador), para poder costear al personal mientras la nómina no se cierra. Un recibo
 # cancelado nunca cuenta. Las estructuras "Histórico Excel" (nómina cargada del pasado) tampoco cuentan.
 ESTADOS_COSTO = ('draft', 'validated', 'paid')
+# Un recibo se considera prorrateado (ingreso a media quincena, ausencias, suspensión) si su salario es menor que
+# el sueldo del contrato para ese período por más de este margen; entonces se lleva a un período completo.
+TOLERANCIA_PRORRATEO = 1.02
 DIAS_MES_DEFECTO = 22.0
 HORAS_DIA_DEFECTO = 8.0
 
@@ -50,6 +53,16 @@ class HrNivelPuesto(models.Model):
         horas = company['costo_horas_dia'] if 'costo_horas_dia' in company._fields else 0.0
         return dias or DIAS_MES_DEFECTO, horas or HORAS_DIA_DEFECTO
 
+    def _escala_prorrateo(self, slip, salario, factor):
+        """Cuánto hay que multiplicar un recibo para llevarlo a un período completo (>= 1). El sueldo completo
+        del período es el sueldo mensual del contrato entre cuántos recibos caben en el mes. Un recibo de salario
+        completo (o sin sueldo de contrato) no se toca; nunca se reduce."""
+        sueldo = slip.version_id.wage if 'version_id' in slip._fields else 0.0
+        if not sueldo or not salario or not factor:
+            return 1.0
+        escala = (sueldo / factor) / salario
+        return escala if escala > TOLERANCIA_PRORRATEO else 1.0
+
     def _dominio_recibos(self):
         """Recibos que alimentan el costo: no cancelados y fuera de las estructuras históricas."""
         return [
@@ -62,12 +75,15 @@ class HrNivelPuesto(models.Model):
         ESTADOS_COSTO) y que no sean de una estructura histórica (no solo los de una nómina: cada departamento
         tiene la suya y un nivel puede estar en varias). Solo cuentan recibos con salario base calculado, o sea,
         la nómina regular y no las de horas extra, bonificaciones o prestaciones, ni un borrador sin calcular.
-        Si entra algún recibo en Borrador el promedio del período queda marcado "provisional".
+        Si entra algún recibo en Borrador el promedio del período queda marcado "provisional". Un recibo
+        prorrateado (ingreso a media quincena, ausencias) se lleva a un período completo (`_escala_prorrateo`)
+        para que no baje el promedio; el historial cuenta cuántos se normalizaron.
         Devuelve cuántos niveles se actualizaron."""
         slips = self.env['hr.payslip'].sudo().search(
             [('date_from', '=', date_from), ('date_to', '=', date_to)] + self._dominio_recibos())
         por_nivel = defaultdict(list)
         provisional = defaultdict(bool)
+        prorrateados = defaultdict(int)
         for slip in slips:
             nivel = slip.employee_id.sudo().job_id.nivel_puesto_id
             if not nivel:
@@ -78,20 +94,22 @@ class HrNivelPuesto(models.Model):
             if not valores['salario']:
                 continue
             factor = self._factor_mensual(slip.date_from, slip.date_to)
-            por_nivel[nivel].append({c: v * factor for c, v in valores.items()})
+            escala = self._escala_prorrateo(slip, valores['salario'], factor)
+            por_nivel[nivel].append({c: v * factor * escala for c, v in valores.items()})
             provisional[nivel] = provisional[nivel] or slip.state == 'draft'
+            prorrateados[nivel] += escala > 1.0
         for nivel, filas in por_nivel.items():
-            nivel._guardar_promedio(date_from, date_to, filas, provisional[nivel])
+            nivel._guardar_promedio(date_from, date_to, filas, provisional[nivel], prorrateados[nivel])
         return len(por_nivel)
 
-    def _guardar_promedio(self, date_from, date_to, filas, provisional=False):
+    def _guardar_promedio(self, date_from, date_to, filas, provisional=False, prorrateados=0):
         self.ensure_one()
         n = len(filas)
         promedio = {c: sum(f[c] for f in filas) / n for c in COMPONENTES}
         mensual = sum(promedio.values())
         dias, horas = self._divisores(self.company_id or self.env.company)
         vals = {
-            'empleados': n, 'provisional': provisional, 'costo_mensual': mensual, 'costo_dia': mensual / dias,
+            'empleados': n, 'provisional': provisional, 'prorrateados': prorrateados, 'costo_mensual': mensual, 'costo_dia': mensual / dias,
             'costo_hora': mensual / dias / horas, **promedio}
         linea = self.sudo().costo_ids.filtered(lambda l: l.date_from == date_from and l.date_to == date_to)
         if linea:
@@ -158,6 +176,9 @@ class HrNivelPuestoCosto(models.Model):
     date_from = fields.Date(string='Desde', required=True)
     date_to = fields.Date(string='Hasta', required=True)
     empleados = fields.Integer(string='Personas', help='Cuántos recibos entraron en el promedio.')
+    prorrateados = fields.Integer(
+        string='Prorrateados', help='Cuántos de esos recibos eran prorrateados (ingreso a media quincena, '
+        'ausencias, suspensión) y se llevaron a un período completo antes de promediar.')
     provisional = fields.Boolean(
         string='Provisional',
         help='Entró al menos un recibo todavía en Borrador (generado pero no validado). Al validar la nómina '

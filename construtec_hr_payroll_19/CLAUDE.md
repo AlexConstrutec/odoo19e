@@ -51,3 +51,7 @@ Pedido del usuario: las nóminas están generadas pero no contabilizadas (alguna
 - **Botón "Recalcular"** (form y acción de lista): recalcula los **6 períodos más recientes** con recibos que cuenten (antes solo el último) y avisa qué niveles siguen sin cálculo. El nivel muestra el período más reciente; los anteriores quedan en el historial. Luego Community lo trae con "Sincronizar ahora" de empleados.
 - **No se recalcula solo al generar/calcular un recibo en Borrador** (solo al validar); mientras la nómina siga en Borrador hay que pulsar Recalcular.
 - Probado en `enterprise_test_2311` (copia del 23/11): 70 borradores y 960 validados; ninguna estructura histórica entra; el período 1-15 nov salió provisional con 57 recibos y se calcularon 4 períodos.
+
+## Recibos prorrateados se normalizan (2026-11-30, versión 19.0.1.3.0)
+
+Quien entró a media quincena o tuvo ausencias cobra solo parte del sueldo; el promedio lo trataba como un mes completo y lo bajaba (en "Técnico JR" unos Q35 por día). Ahora `_escala_prorrateo()` compara el salario del recibo con el sueldo del contrato para el período (`version_id.wage` entre recibos por mes) y, si es menor por más de `TOLERANCIA_PRORRATEO` (2%), **lleva todo el recibo a un período completo** (todos sus componentes, que ya vienen proporcionales). Nunca reduce, y un recibo sin sueldo de contrato no se toca. El historial por período muestra cuántos recibos se normalizaron (`prorrateados`). Nadie queda fuera del promedio.

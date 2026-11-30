@@ -21,6 +21,7 @@
                             <field name="date_to"/>
                             <field name="empleados"/>
                             <field name="provisional"/>
+                            <field name="prorrateados"/>
                             <field name="salario"/>
                             <field name="bonificacion_fija"/>
                             <field name="bonificacion_incentivo"/>
