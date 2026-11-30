@@ -21,6 +21,9 @@ CODIGOS_COSTO = {
     'reservas': ('BONO14', 'AGUINALDO', 'INDM', 'VACAC'),
 }
 COMPONENTES = tuple(CODIGOS_COSTO)
+# La bonificación fija SÍ suma al costo del nivel (decisión del usuario 2026-11-30). Se puede excluir desde la
+# compañía ("Costo de personal") si algún día se prefiere no contar un monto que varía de persona a persona.
+COMPONENTE_VARIABLE = 'bonificacion_fija'
 # Estados de recibo que cuentan (2026-11-30). Se incluyen los que ya se generaron aunque todavía no estén
 # validados/contabilizados (Borrador), para poder costear al personal mientras la nómina no se cierra. Un recibo
 # cancelado nunca cuenta. Las estructuras "Histórico Excel" (nómina cargada del pasado) tampoco cuentan.
@@ -106,7 +109,10 @@ class HrNivelPuesto(models.Model):
         self.ensure_one()
         n = len(filas)
         promedio = {c: sum(f[c] for f in filas) / n for c in COMPONENTES}
-        mensual = sum(promedio.values())
+        company = (self.company_id or self.env.company).sudo()
+        excluir_variable = (company['costo_nivel_excluir_bonificacion_fija']
+                            if 'costo_nivel_excluir_bonificacion_fija' in company._fields else False)
+        mensual = sum(v for c, v in promedio.items() if c != COMPONENTE_VARIABLE or not excluir_variable)
         dias, horas = self._divisores(self.company_id or self.env.company)
         vals = {
             'empleados': n, 'provisional': provisional, 'prorrateados': prorrateados, 'costo_mensual': mensual, 'costo_dia': mensual / dias,
@@ -163,6 +169,17 @@ class HrNivelPuesto(models.Model):
                 tipo = 'warning'
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'message': mensaje, 'type': tipo, 'sticky': False}}
+
+
+class ResCompany(models.Model):
+    _inherit = 'res.company'
+
+    costo_nivel_excluir_bonificacion_fija = fields.Boolean(
+        string='Excluir la bonificación fija del costo por nivel', default=False,
+        groups='construtec_account_payment_order_19.group_costos_personal',
+        help='Por defecto el costo promedio de un nivel de puesto es salario + bonificación fija + bonificación '
+             'incentivo + cargas patronales + reservas. Actívalo para NO contar la bonificación fija (varía mucho '
+             'de persona a persona). Después usa "Recalcular" en los niveles.')
 
 
 class HrNivelPuestoCosto(models.Model):
