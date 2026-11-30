@@ -222,3 +222,10 @@ Un ticket en Hecho ya no debería recibir requisiciones nuevas, pero **solo se a
 - Editan margen e IVA Jefe de equipo o superior (`can_edit_service_metrics`); se ven donde se ve el costo total.
 - **Enterprise**: Community empuja `margen_porcentaje`, `margen_monto` e `iva_monto`; el espejo calcula `margen_monto` (si hay %), `precio_sin_iva` y `precio_total` con **su propio** costo (ignora el monto empujado cuando hay %), así el precio nunca queda desfasado de las facturas y pagos. Orden de despliegue: Enterprise primero.
 - Pendiente: precio total del proyecto (padre + hijos) y F5, aviso de costos cerrados al facturar.
+
+## v1.12.0: espejo del Pedido de Venta de Community (2026-11-27)
+Modelo `construtec.sale.order.mirror` (Facturación > Clientes > Pedidos (Community)). Lo llena `sync_from_community()` desde el botón "Enviar a Enterprise" del pedido (`construtec_sale_tickets_19`, Community): upsert por `number` (SOxxxxx), vincula los tickets del pedido (`construtec.helpdesk.ticket.mirror.sale_mirror_id`) y suelta los que ya no pertenecen. Enterprise NO tiene el módulo de Ventas: es referencia plana + factura real.
+- "Crear factura borrador" (`action_crear_factura`): factura de cliente con una línea "Pedido SOxxxxx" por `monto_a_facturar` (sin IVA; Finanzas pone impuesto y cuenta) y distribución analítica si todos los tickets comparten Ubicación; amarra **todos** los tickets del pedido a la factura (`move_id`), de modo que su Sin facturar/Facturado/Cobrado se deriva de ella. Un ticket que llega después también queda en la factura.
+- `monto_a_facturar` llega igual al total de la cotización y es editable aquí; si se editó (`monto_editado`) o ya hay factura, un reenvío de Community no lo pisa.
+- `billing_state`/`payment_id` derivados de la factura (igual que el espejo de tickets); Community los trae con su cron de pull. URL cruzada: `community_url`.
+- Permisos: mismos grupos que el espejo de tickets (usuario de integración en "Facturación: Administrador"). Probado por shell en `enterprise_test_4_noviembre` (15/15). Publicar este módulo antes que `construtec_sale_tickets_19` 1.3.0.
