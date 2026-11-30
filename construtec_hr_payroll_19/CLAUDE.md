@@ -41,3 +41,13 @@ El catálogo (`hr.nivel.puesto`) y `hr.job.nivel_puesto_id` viven en `construtec
 - **Se promedia el período completo** (todos los recibos validados de esas fechas, de todas las nóminas/departamentos), no solo la nómina que se cerró. Cada período queda en `hr.nivel.puesto.costo` (único por nivel y período, historial); el nivel muestra el **más reciente** y recalcular uno viejo no lo pisa.
 - **Permisos**: los costos del nivel y el historial son del grupo "Costos de personal"; recalcular y editar el historial, `hr_payroll.group_hr_payroll_manager`.
 - Probado en `enterprise_test_4_noviembre` con 55 recibos reales (16-31 oct 2026, 2 niveles de prueba). Los niveles y su asignación a los 56 puestos se capturan a mano; después, "Recalcular".
+
+## Costo por nivel con recibos generados, aunque no estén validados (2026-11-30, versión 19.0.1.2.0)
+
+Pedido del usuario: las nóminas están generadas pero no contabilizadas (algunas solo "listas"), y se necesita el costo ya para costear al personal en tickets.
+
+- **Qué cuenta ahora** (`ESTADOS_COSTO`, `_dominio_recibos()`): recibos en **Borrador, Validado o Pagado** (no cancelados) con salario base (BASIC) calculado, **excluyendo las estructuras "Histórico Excel ..."** (nómina cargada del pasado; se filtra por el nombre de la estructura, con y sin tilde). Un borrador sin calcular se salta solo (sin BASIC). Antes solo contaban Validado/Pagado y las históricas entraban.
+- **Provisional**: si en el promedio de un período entró algún recibo en Borrador, `hr.nivel.puesto.costo.provisional = True` (columna en el historial). Al validar la nómina (`action_payslip_done`) se recalcula y deja de serlo.
+- **Botón "Recalcular"** (form y acción de lista): recalcula los **6 períodos más recientes** con recibos que cuenten (antes solo el último) y avisa qué niveles siguen sin cálculo. El nivel muestra el período más reciente; los anteriores quedan en el historial. Luego Community lo trae con "Sincronizar ahora" de empleados.
+- **No se recalcula solo al generar/calcular un recibo en Borrador** (solo al validar); mientras la nómina siga en Borrador hay que pulsar Recalcular.
+- Probado en `enterprise_test_2311` (copia del 23/11): 70 borradores y 960 validados; ninguna estructura histórica entra; el período 1-15 nov salió provisional con 57 recibos y se calcularon 4 períodos.

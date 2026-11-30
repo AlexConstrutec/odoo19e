@@ -21,6 +21,10 @@ CODIGOS_COSTO = {
     'reservas': ('BONO14', 'AGUINALDO', 'INDM', 'VACAC'),
 }
 COMPONENTES = tuple(CODIGOS_COSTO)
+# Estados de recibo que cuentan (2026-11-30). Se incluyen los que ya se generaron aunque todavía no estén
+# validados/contabilizados (Borrador), para poder costear al personal mientras la nómina no se cierra. Un recibo
+# cancelado nunca cuenta. Las estructuras "Histórico Excel" (nómina cargada del pasado) tampoco cuentan.
+ESTADOS_COSTO = ('draft', 'validated', 'paid')
 DIAS_MES_DEFECTO = 22.0
 HORAS_DIA_DEFECTO = 8.0
 
@@ -46,15 +50,24 @@ class HrNivelPuesto(models.Model):
         horas = company['costo_horas_dia'] if 'costo_horas_dia' in company._fields else 0.0
         return dias or DIAS_MES_DEFECTO, horas or HORAS_DIA_DEFECTO
 
+    def _dominio_recibos(self):
+        """Recibos que alimentan el costo: no cancelados y fuera de las estructuras históricas."""
+        return [
+            ('state', 'in', ESTADOS_COSTO),
+            ('struct_id.name', 'not ilike', 'Histórico'),
+            ('struct_id.name', 'not ilike', 'Historico')]
+
     def _recalcular_periodo(self, date_from, date_to):
-        """Promedia por nivel TODOS los recibos de salario ya validados de ese período (no solo los de una
-        nómina: cada departamento tiene la suya y un nivel puede estar en varias). Solo cuentan recibos con
-        salario base, o sea, la nómina regular y no las de horas extra, bonificaciones o prestaciones.
+        """Promedia por nivel TODOS los recibos de ese período ya generados (Borrador, Validado o Pagado; ver
+        ESTADOS_COSTO) y que no sean de una estructura histórica (no solo los de una nómina: cada departamento
+        tiene la suya y un nivel puede estar en varias). Solo cuentan recibos con salario base calculado, o sea,
+        la nómina regular y no las de horas extra, bonificaciones o prestaciones, ni un borrador sin calcular.
+        Si entra algún recibo en Borrador el promedio del período queda marcado "provisional".
         Devuelve cuántos niveles se actualizaron."""
-        slips = self.env['hr.payslip'].sudo().search([
-            ('date_from', '=', date_from), ('date_to', '=', date_to),
-            ('state', 'in', ('validated', 'paid'))])
+        slips = self.env['hr.payslip'].sudo().search(
+            [('date_from', '=', date_from), ('date_to', '=', date_to)] + self._dominio_recibos())
         por_nivel = defaultdict(list)
+        provisional = defaultdict(bool)
         for slip in slips:
             nivel = slip.employee_id.sudo().job_id.nivel_puesto_id
             if not nivel:
@@ -66,18 +79,19 @@ class HrNivelPuesto(models.Model):
                 continue
             factor = self._factor_mensual(slip.date_from, slip.date_to)
             por_nivel[nivel].append({c: v * factor for c, v in valores.items()})
+            provisional[nivel] = provisional[nivel] or slip.state == 'draft'
         for nivel, filas in por_nivel.items():
-            nivel._guardar_promedio(date_from, date_to, filas)
+            nivel._guardar_promedio(date_from, date_to, filas, provisional[nivel])
         return len(por_nivel)
 
-    def _guardar_promedio(self, date_from, date_to, filas):
+    def _guardar_promedio(self, date_from, date_to, filas, provisional=False):
         self.ensure_one()
         n = len(filas)
         promedio = {c: sum(f[c] for f in filas) / n for c in COMPONENTES}
         mensual = sum(promedio.values())
         dias, horas = self._divisores(self.company_id or self.env.company)
         vals = {
-            'empleados': n, 'costo_mensual': mensual, 'costo_dia': mensual / dias,
+            'empleados': n, 'provisional': provisional, 'costo_mensual': mensual, 'costo_dia': mensual / dias,
             'costo_hora': mensual / dias / horas, **promedio}
         linea = self.sudo().costo_ids.filtered(lambda l: l.date_from == date_from and l.date_to == date_to)
         if linea:
@@ -99,19 +113,36 @@ class HrNivelPuesto(models.Model):
                 'periodo_desde': date_from, 'periodo_hasta': date_to})
 
     def action_recalcular(self):
-        """Recalcula con el último período que tenga recibos validados de personal de estos niveles."""
-        ultimo = self.env['hr.payslip'].sudo().search([
-            ('state', 'in', ('validated', 'paid')),
-            ('employee_id.job_id.nivel_puesto_id', 'in', (self or self.search([])).ids)],
-            order='date_to desc, id desc', limit=1)
-        if not ultimo:
-            mensaje = self.env._('No hay recibos validados de personal con nivel de puesto.')
+        """Recalcula con el período más reciente que tenga recibos generados de personal con nivel de puesto
+        (aunque estén en Borrador, ver ESTADOS_COSTO) y que de verdad dé un cálculo: si el más nuevo solo
+        tiene borradores sin calcular, sigue con el anterior."""
+        recibos = self.env['hr.payslip'].sudo().search(
+            [('employee_id.job_id.nivel_puesto_id', 'in', (self or self.search([])).ids)] + self._dominio_recibos(),
+            order='date_to desc, id desc')
+        periodos = []
+        for recibo in recibos:
+            periodo = (recibo.date_from, recibo.date_to)
+            if periodo not in periodos:
+                periodos.append(periodo)
+        usados = []
+        for date_from, date_to in periodos[:6]:
+            if self._recalcular_periodo(date_from, date_to):
+                usados.append((date_from, date_to))
+        objetivo = self or self.search([])
+        sin_calculo = objetivo.filtered(lambda n: not n.periodo_hasta)
+        if not usados:
+            mensaje = self.env._(
+                'No hay recibos calculados de personal con nivel de puesto (revisa que los puestos tengan '
+                'nivel, que los recibos estén calculados y que no sean de una estructura histórica).')
             tipo = 'warning'
         else:
-            n = self._recalcular_periodo(ultimo.date_from, ultimo.date_to)
-            mensaje = self.env._('%(n)s nivel(es) actualizados con el período %(a)s a %(b)s.',
-                                 n=n, a=ultimo.date_from, b=ultimo.date_to)
+            mensaje = self.env._(
+                'Costo promedio calculado con %(n)s período(s), el más reciente %(a)s a %(b)s (incluye recibos '
+                'generados aunque no estén validados).', n=len(usados), a=usados[0][0], b=usados[0][1])
             tipo = 'success'
+            if sin_calculo:
+                mensaje += ' ' + self.env._('Sin cálculo todavía: %s.', ', '.join(sin_calculo.mapped('name')))
+                tipo = 'warning'
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'message': mensaje, 'type': tipo, 'sticky': False}}
 
@@ -127,6 +158,10 @@ class HrNivelPuestoCosto(models.Model):
     date_from = fields.Date(string='Desde', required=True)
     date_to = fields.Date(string='Hasta', required=True)
     empleados = fields.Integer(string='Personas', help='Cuántos recibos entraron en el promedio.')
+    provisional = fields.Boolean(
+        string='Provisional',
+        help='Entró al menos un recibo todavía en Borrador (generado pero no validado). Al validar la nómina '
+             'se recalcula solo y deja de ser provisional.')
     salario = fields.Monetary(string='Salario', currency_field='currency_id')
     bonificacion_fija = fields.Monetary(string='Bonificación fija', currency_field='currency_id')
     bonificacion_incentivo = fields.Monetary(string='Bonificación incentivo', currency_field='currency_id')
