@@ -17,6 +17,7 @@ from . import hr_employee
 from . import hr_department_analytic
 from . import hr_employee_costo
 from . import hr_nivel_puesto
+from . import hr_jornada
 from . import account_analytic_account
 from . import account_payment_order_quote_import_wizard
 from . import account_payment_order_export_transferencia_wizard

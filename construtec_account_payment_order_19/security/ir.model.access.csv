@@ -18,3 +18,7 @@ access_account_payment_order_aplicar_wizard_user,account.payment.order.aplicar.w
 access_hr_nivel_puesto_hr_user,hr.nivel.puesto.hr_user,model_hr_nivel_puesto,hr.group_hr_user,1,0,0,0
 access_hr_nivel_puesto_hr_manager,hr.nivel.puesto.hr_manager,model_hr_nivel_puesto,hr.group_hr_manager,1,1,1,1
 access_hr_nivel_puesto_costos,hr.nivel.puesto.costos,model_hr_nivel_puesto,construtec_account_payment_order_19.group_costos_personal,1,0,0,0
+access_hr_jornada_hr_user,hr.jornada.hr_user,model_hr_jornada,hr.group_hr_user,1,0,0,0
+access_hr_jornada_hr_manager,hr.jornada.hr_manager,model_hr_jornada,hr.group_hr_manager,1,1,1,1
+access_hr_jornada_linea_hr_user,hr.jornada.linea.hr_user,model_hr_jornada_linea,hr.group_hr_user,1,0,0,0
+access_hr_jornada_linea_hr_manager,hr.jornada.linea.hr_manager,model_hr_jornada_linea,hr.group_hr_manager,1,1,1,1

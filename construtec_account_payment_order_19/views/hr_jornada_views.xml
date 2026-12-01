@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Jornadas normales de trabajo por puesto (2026-11-30). Manda Enterprise; en Community es solo lectura. -->
+    <record id="hr_jornada_view_list" model="ir.ui.view">
+        <field name="name">hr.jornada.list</field>
+        <field name="model">hr.jornada</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="resumen"/>
+                <field name="horas_semana" widget="float_time"/>
+                <field name="job_count"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hr_jornada_view_form" model="ir.ui.view">
+        <field name="name">hr.jornada.form</field>
+        <field name="model">hr.jornada</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivada" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="solo_lectura" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="Ej. Administrativa (lunes a viernes)" readonly="solo_lectura"/></h1>
+                    </div>
+                    <group>
+                        <field name="company_id" groups="base.group_multi_company" readonly="solo_lectura"/>
+                        <field name="horas_semana" widget="float_time"/>
+                    </group>
+                    <div class="alert alert-info" role="alert">
+                        Lo trabajado fuera de estos horarios es hora extra. Un día sin renglón no es laborable:
+                        todo lo trabajado ese día es hora extra.
+                    </div>
+                    <notebook>
+                        <page string="Horario por día" name="dias">
+                            <field name="linea_ids" readonly="solo_lectura">
+                                <list editable="bottom">
+                                    <field name="dia_semana"/>
+                                    <field name="hora_inicio" widget="float_time"/>
+                                    <field name="hora_fin" widget="float_time"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Puestos" name="puestos">
+                            <field name="job_ids" readonly="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="department_id"/>
+                                    <field name="no_of_employee"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hr_jornada_action" model="ir.actions.act_window">
+        <field name="name">Jornadas de trabajo</field>
+        <field name="res_model">hr.jornada</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="hr_jornada_menu"
+              name="Jornadas de trabajo"
+              parent="hr.menu_human_resources_configuration"
+              action="hr_jornada_action"
+              sequence="46"
+              groups="hr.group_hr_manager"/>
+
+    <!-- El puesto muestra su jornada (se define en Enterprise; en Community llega con la sincronización). -->
+    <record id="hr_job_view_form_jornada" model="ir.ui.view">
+        <field name="name">hr.job.form.jornada</field>
+        <field name="model">hr.job</field>
+        <field name="inherit_id" ref="hr.view_hr_job_form"/>
+        <field name="arch" type="xml">
+            <field name="department_id" position="after">
+                <field name="jornada_solo_lectura" invisible="1"/>
+                <field name="jornada_id" options="{'no_create': True}" readonly="jornada_solo_lectura"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="hr_job_view_tree_jornada" model="ir.ui.view">
+        <field name="name">hr.job.list.jornada</field>
+        <field name="model">hr.job</field>
+        <field name="inherit_id" ref="hr.view_hr_job_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="jornada_id" optional="show"/>
+            </field>
+        </field>
+    </record>
+</odoo>

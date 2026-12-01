@@ -82,3 +82,13 @@ En producción de Enterprise 73 de 74 empleados activos estaban sin distribució
 
 ## Nivel de puesto: manda Enterprise (2026-11-27)
 El catálogo existe en las dos instalaciones, pero **Enterprise es la fuente**. En Community (`payment_order_role = solicitante`) `hr.nivel.puesto` es un espejo: crear/editar/borrar un nivel o asignar `hr.job.nivel_puesto_id` a mano lanza un UserError (`_bloquear_si_espejo`) y las vistas quedan de solo lectura (`solo_lectura`/`nivel_solo_lectura`). Solo la sincronización (`_sync_niveles_puesto`, que corre con el contexto `construtec_nivel_sync=True`) escribe ahí. En Enterprise (procesador) no hay candado.
+
+
+## Jornadas de trabajo por puesto (2026-11-30, etapa 1 de horas extra)
+
+Pedido del usuario: la hora extra es **lo que cae fuera de la jornada normal del puesto** (no se usan las entradas de trabajo de Odoo, demasiado complejas), y toda hora extra la valida primero el jefe de técnicos y después Recursos Humanos. Esta etapa solo trae el catálogo; las siguientes (marcar salida en el portal, cálculo de horas extra, validación del jefe y propuestas a RRHH en Enterprise) usan `hr.jornada._intervalo_del_dia(weekday)`.
+
+- **Modelos** (`models/hr_jornada.py`): `hr.jornada` (nombre, compañía, activa, `horas_semana`, `resumen`), `hr.jornada.linea` (un renglón por día: `dia_semana` 0=lunes..6=domingo, `hora_inicio`, `hora_fin` en horas decimales; un día solo una vez; salida > entrada, entre 0 y 24) y `hr.job.jornada_id` (cada puesto una jornada; varios puestos pueden compartirla). Un día **sin renglón no es laborable** (todo lo trabajado ese día es extra). `horas_semana` es salida menos entrada, sin descontar almuerzo.
+- **Menú**: Empleados > Configuración > Jornadas de trabajo (`hr.group_hr_manager` edita, `hr.group_hr_user` lee); el puesto muestra su jornada.
+- **Manda Enterprise**, igual que los niveles de puesto: en Community (`payment_order_role = solicitante`) es un espejo de solo lectura (crear/editar/borrar la jornada, sus días o asignarla a un puesto da error); solo la sincronización lo escribe, con el contexto `construtec_jornada_sync`. La trae `res.company._sync_jornadas()` dentro de "Sincronizar ahora" de empleados (después de los niveles) con `fetch_jornadas()`; empareja puestos **por nombre**, reemplaza los días solo si cambiaron y un puesto sin jornada en Enterprise queda sin jornada. Si Enterprise no tiene el catálogo no toca nada. Solo Community tiene esa sincronización (Enterprise no la necesita).
+- Probado en `community_test_2311` (candado, sincronización idempotente, cambios, puestos sin jornada, sin catálogo) y `enterprise_test_2311` (alta, restricciones, intervalo por día).
