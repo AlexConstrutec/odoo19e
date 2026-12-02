@@ -62,8 +62,8 @@ class AccountPaymentOrderQuoteImportWizard(models.TransientModel):
     proveedor_extraido = fields.Char(string='Proveedor Sugerido (IA)', readonly=True)
     proveedor_catalogo_id = fields.Many2one(
         'construtec.materials.vendor.mirror', string='Proveedor (Catálogo)', readonly=True,
-        help='Resuelto automáticamente contra el Catálogo de Proveedores - vinculado si ya '
-             'existía, creado (marcado "Pendiente de Verificar") si no.')
+        help='Resuelto contra lo que ya había en el Catálogo de Proveedores (ya no se llena: un '
+             'proveedor nuevo viaja solo como texto).')
     fecha_extraida = fields.Date(
         string='Fecha de la Cotización (IA)', readonly=True,
         help='Solo informativa - no reemplaza la Fecha de la Orden (que ya tiene su propio '
@@ -116,7 +116,8 @@ class AccountPaymentOrderQuoteImportWizard(models.TransientModel):
 
         proveedor, proveedor_creado = self._resolver_proveedor(result['proveedor'])
         self.proveedor_extraido = proveedor.name if proveedor else (result['proveedor'] or False)
-        self.proveedor_catalogo_id = proveedor.id if proveedor else False
+        # Un proveedor en memoria (no guardado, id no entero) no se enlaza al Many2one.
+        self.proveedor_catalogo_id = proveedor.id if proveedor and isinstance(proveedor.id, int) else False
         self.fecha_extraida = result['fecha']
 
         materiales_conocidos = materiales_nuevos = 0
@@ -173,7 +174,15 @@ class AccountPaymentOrderQuoteImportWizard(models.TransientModel):
         existente = Vendor.search([]).filtered(lambda v: _normalizar(v.name) == normalizado)
         if existente:
             return existente[:1], False
-        return Vendor.create({'name': nombre_extraido, 'pendiente_verificar': True}), True
+        # `construtec.materials.vendor.mirror` YA NO SE LLENA (2026-12-01, decisión del usuario): lo que tiene
+        # se conserva, pero un proveedor nuevo no se crea ahí. Se devuelve un registro en memoria (`new()`,
+        # sin guardar) para que el resto del flujo use su nombre/NIT; si el proveedor ya es un contacto
+        # (res.partner) se toman sus datos, y el texto viaja en `proveedor_materiales_name`.
+        contacto = self.env['res.partner'].sudo().search([('name', 'ilike', nombre_extraido)]).filtered(
+            lambda c: _normalizar(c.name) == normalizado)[:1]
+        if contacto:
+            return Vendor.new({'name': contacto.name, 'nit': contacto.vat or False}), False
+        return Vendor.new({'name': nombre_extraido, 'pendiente_verificar': True}), True
 
     def _resolver_material(self, proveedor, descripcion, precio_unitario):
         """Busca la línea extraída en el Catálogo de Materiales (construtec.materials.catalog.
@@ -256,7 +265,7 @@ class AccountPaymentOrderQuoteImportWizard(models.TransientModel):
         # se hace aquí mismo, a propósito, en el único lugar donde de verdad se quiere limpiar.
         self.order_id.write({
             'proveedor_materiales_catalogo_id': self.proveedor_catalogo_id.id,
-            'proveedor_materiales_name': self.proveedor_catalogo_id.name or '',
+            'proveedor_materiales_name': self.proveedor_catalogo_id.name or self.proveedor_extraido or '',
         })
 
         if lineas_previas:

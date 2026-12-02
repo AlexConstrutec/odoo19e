@@ -97,6 +97,11 @@ class ConstructecSatDocumentMirror(models.Model):
         help='Texto plano, no un res.partner real - mismo criterio que el resto de los mirrors '
              'de este módulo. Ya resuelto "por NIT" en Enterprise (partner_id), no confundir con '
              'nombre_emisor/nombre_receptor (los campos crudos del DTE).')
+    partner_origin_id = fields.Integer(
+        string='ID del Contacto en Enterprise', index=True,
+        help='Id del res.partner de Enterprise ya resuelto para este documento (el mismo que guarda '
+             '`res.partner.enterprise_partner_ref` en Community). Sirve para importar proveedores por id '
+             'y no por texto de NIT. No es una relación: solo un número de referencia.')
     nit_contacto = fields.Char(string='NIT del Contacto')
     currency_name = fields.Char(string='Moneda')
     moneda_codigo = fields.Char(string='Código Moneda DTE')

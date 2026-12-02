@@ -78,40 +78,12 @@ class ResCompany(models.Model):
         return True, message
 
     def _sync_vendor_catalog_from_enterprise(self):
-        """Pull de los proveedores conocidos (derivados de TODOS los Documentos SAT recibidos
-        en Enterprise) - se cuelga del MISMO toggle/intervalo/cron/botón que ya existe para el
-        Catálogo de Materiales (`materials_catalog_sync_enabled`), no de uno nuevo: es el mismo
-        concern ("mantener fresca mi copia de referencia SAT"), no vale la pena un segundo
-        bloque de Ajustes para esto. Upsert directo por `origin_id` (el id del `res.partner` en
-        Enterprise) - a diferencia del Catálogo de Materiales, no hay ningún `sync_from_enterprise()`
-        que reutilizar aquí (este modelo nunca recibe una llamada RPC entrante, solo pull), así
-        que el upsert se hace directo con search+write/create."""
+        """RETIRADO (2026-12-01, decisión del usuario): `construtec.materials.vendor.mirror` ya no se llena
+        ni se sincroniza. Los proveedores viven en `res.partner` (etiqueta Proveedores, importados por la
+        tarea «Sincronizar contactos» a partir de los Documentos SAT). Lo que ya contiene el modelo se
+        conserva tal cual; este método existe solo para no romper a quien aún lo llame."""
         self.ensure_one()
-        if not self.materials_catalog_sync_enabled:
-            return True, self.env._('Sincronización de Proveedores no habilitada.')
-        try:
-            proveedores = fetch_vendor_catalog(
-                self.materials_catalog_sync_url, self.materials_catalog_sync_db,
-                self.materials_catalog_sync_login, self.materials_catalog_sync_api_key)
-        except EnterpriseSyncError as exc:
-            _logger.warning('Sincronización de Proveedores falló para %s: %s', self.name, exc)
-            return False, str(exc)
-
-        Vendor = self.env['construtec.materials.vendor.mirror'].sudo()
-        for proveedor in proveedores:
-            existente = Vendor.search([('origin_id', '=', proveedor['origin_id'])], limit=1)
-            vals = {
-                'origin_id': proveedor['origin_id'],
-                'name': proveedor['name'],
-                'nit': proveedor['nit'],
-                'received_date': fields.Datetime.now(),
-            }
-            if existente:
-                existente.write(vals)
-            else:
-                Vendor.create(vals)
-        message = self.env._('%(count)s proveedores procesados.', count=len(proveedores))
-        return True, message
+        return True, self.env._('Catálogo de proveedores retirado: los proveedores se sincronizan como contactos.')
 
     def _sync_sat_documents_from_enterprise(self):
         """Réplica de `construtec.sat.document` (Enterprise) - la ÚNICA copia de los Documentos SAT
@@ -130,8 +102,18 @@ class ResCompany(models.Model):
         Document = self.env['construtec.sat.document'].sudo()
         creds = (self.materials_catalog_sync_url, self.materials_catalog_sync_db,
                  self.materials_catalog_sync_login, self.materials_catalog_sync_api_key)
+        # Cursor por última modificación y en lotes (2026-12-01), si existe el marco de tareas (módulo
+        # construtec_account_payment_order_19, que depende de este). Sin él: ventana de 7 días como antes.
+        task = (self.env['construtec.sync.task']._by_code('docs_sat')
+                if 'construtec.sync.task' in self.env else None)
+        lote = (task.batch_size if task else 0) or None
         try:
-            documentos = fetch_sat_documents(*creds)
+            if task:
+                documentos = fetch_sat_documents(
+                    *creds, extra_domain=task._cursor_domain(), limit=lote)
+            else:
+                documentos = fetch_sat_documents(*creds)
+            lote_cursor = list(documentos)  # solo el lote por cursor, sin los traídos por id más abajo
             locales_disponibles = Document.search([('disponible_pago', '=', True)])
             estados = fetch_sat_document_status(
                 *creds, extra_ids=locales_disponibles.mapped('origin_id'))
@@ -166,6 +148,11 @@ class ResCompany(models.Model):
             if any(entry[k] != v for k, v in nuevos.items()):
                 entry.write(nuevos)
                 actualizados += 1
+        if task:
+            task._avanzar_cursor(
+                [{'write_date': d['enterprise_write_date'], 'id': d['origin_id']} for d in lote_cursor
+                 if d.get('enterprise_write_date')],
+                llenos=bool(lote) and len(lote_cursor) >= lote)
         message = self.env._(
             '%(count)s Documentos SAT procesados, %(estados)s con estado de pago actualizado.',
             count=len(documentos), estados=actualizados)
@@ -188,7 +175,7 @@ class ResCompany(models.Model):
     def action_sync_materials_catalog_now(self):
         self.ensure_one()
         ok_materiales, message_materiales = self._sync_materials_catalog_from_enterprise()
-        ok_proveedores, message_proveedores = self._sync_vendor_catalog_from_enterprise()
+        ok_proveedores, message_proveedores = True, self.env._('retirado')
         ok_documentos, message_documentos = self._sync_sat_documents_from_enterprise()
         ok = ok_materiales and ok_proveedores and ok_documentos
         message = self.env._(
@@ -206,13 +193,6 @@ class ResCompany(models.Model):
                 'type': 'success' if ok else 'danger',
             },
         }
-
-    @api.model
-    def _cron_sync_materials_catalog_from_enterprise(self):
-        for company in self.search([('materials_catalog_sync_enabled', '=', True)]):
-            company._sync_materials_catalog_from_enterprise()
-            company._sync_vendor_catalog_from_enterprise()
-            company._sync_sat_documents_from_enterprise()
 
     @api.model_create_multi
     def create(self, vals_list):

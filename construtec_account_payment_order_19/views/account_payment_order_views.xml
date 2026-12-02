@@ -115,7 +115,8 @@
                                    readonly="state != 'borrador' and not es_procesador"
                                    options="{'no_create': True}"/>
                             <field name="proveedor_materiales_catalogo_id" string="Proveedor Sugerido"
-                                   invisible="tipo != 'anticipo_materiales' or es_procesador"/>
+                                   invisible="tipo != 'anticipo_materiales' or es_procesador"
+                                   options="{'no_create': True, 'no_quick_create': True}"/>
                             <field name="proveedor_materiales_name"
                                    invisible="tipo != 'anticipo_materiales' or not es_procesador"/>
                             <field name="proveedor_materiales_id"

@@ -235,7 +235,7 @@ _SAT_DOCUMENT_PLAIN_FIELDS = [
 ]
 
 
-def fetch_sat_documents(url, db, login, api_key, since_days=7, ids=None):
+def fetch_sat_documents(url, db, login, api_key, since_days=7, ids=None, extra_domain=None, limit=None):
     """Read-only pull de una réplica CASI completa de `construtec.sat.document` (Enterprise) -
     mismo `_name`/mismos campos del lado Community (`construtec_sat_catalog_sync_19.models.
     sat_document`) - pedido explícito del usuario (2026-09-29): "el modelo Documento SAT de
@@ -264,21 +264,33 @@ def fetch_sat_documents(url, db, login, api_key, since_days=7, ids=None):
         if not ids:
             return []
         domain = [('id', 'in', sorted({int(i) for i in ids}))]
+    elif extra_domain is not None:
+        # Modo cursor (2026-12-01): solo lo modificado después del último cursor (`write_date`, que en
+        # Odoo también se llena al crear), en lotes de `limit`, ordenado por (write_date, id).
+        domain = ['|', ('direction', '=', 'recibida'), ('tipo_dte', '=', 'FESP')] + list(extra_domain)
     else:
         cutoff = (datetime.now() - timedelta(days=since_days)).strftime('%Y-%m-%d %H:%M:%S')
         domain = ['&', '|', ('direction', '=', 'recibida'), ('tipo_dte', '=', 'FESP'),
                   '|', ('write_date', '>=', cutoff), ('create_date', '>=', cutoff)]
+    kwargs = {'fields': _SAT_DOCUMENT_PLAIN_FIELDS + ['id', 'partner_id', 'currency_id', 'write_date']}
+    if extra_domain is not None:
+        kwargs['order'] = 'write_date asc, id asc'
+        if limit:
+            kwargs['limit'] = limit
     documentos = _jsonrpc(
         url, 'object', 'execute_kw',
         [db, uid, api_key, DOCUMENT_MODEL, 'search_read',
-         [domain],
-         {'fields': _SAT_DOCUMENT_PLAIN_FIELDS + ['id', 'partner_id', 'currency_id', 'write_date']}])
+         [domain], kwargs])
     result = []
     for doc in documentos:
         vals = {field: doc.get(field) for field in _SAT_DOCUMENT_PLAIN_FIELDS}
         vals.update({
             'origin_id': doc['id'],
             'partner_name': doc['partner_id'][1] if doc.get('partner_id') else False,
+            # id del contacto en Enterprise (2026-12-01): Contactos importa los proveedores por este id y
+            # no por texto de NIT (los formatos de NIT no siempre coinciden). Mismo id que guarda
+            # `res.partner.enterprise_partner_ref`.
+            'partner_origin_id': doc['partner_id'][0] if doc.get('partner_id') else False,
             'currency_name': doc['currency_id'][1] if doc.get('currency_id') else False,
             'enterprise_write_date': doc.get('write_date') or False,
         })
