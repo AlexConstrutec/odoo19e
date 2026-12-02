@@ -20,6 +20,31 @@ class FleetVehicle(models.Model):
         help='Lectura con la que el vehículo entra al sistema. Community la usa como base para estimar el '
              'odómetro con los recorridos por GPS cuando el técnico no captura la lectura.')
 
+    community_vehicle_ref = fields.Char(string='Id en Community', copy=False, readonly=True)
+    community_base_url = fields.Char(string='URL de Community', copy=False, readonly=True)
+    community_url = fields.Char(string='Ver en Community', compute='_compute_community_url')
+
+    @api.depends('community_vehicle_ref', 'community_base_url')
+    def _compute_community_url(self):
+        for rec in self:
+            base = (rec.community_base_url or '').rstrip('/')
+            rec.community_url = (
+                '%s/web#id=%s&model=fleet.vehicle&view_type=form' % (base, rec.community_vehicle_ref)
+                if base and rec.community_vehicle_ref else False)
+
+    @api.model
+    def construtec_set_community_link(self, enlaces):
+        """Community avisa cuál es su vehículo espejo de cada uno de aquí (link de regreso). No toca ningún dato
+        del vehículo, solo guarda el enlace."""
+        n = 0
+        for e in enlaces or []:
+            vehiculo = self.sudo().with_context(active_test=False).browse(int(e.get('enterprise_id') or 0)).exists()
+            if vehiculo:
+                vehiculo.write({'community_vehicle_ref': str(e.get('community_id') or ''),
+                                'community_base_url': e.get('base_url') or False})
+                n += 1
+        return n
+
     @api.depends('parqueo_lat', 'parqueo_lng')
     def _compute_parqueo_mapa(self):
         for rec in self:

@@ -19,8 +19,14 @@ Community **jala** estos vehículos (tarea `vehiculos`, `construtec_fleet_19`) c
 `fleet.vehicle` no empuja nada. Enterprise manda: allá se editan los cuatro campos y en Community son de solo lectura. El tipo de
 vehículo (catálogo de dimensionamiento) **no existe aquí** y nunca viaja a Enterprise.
 
+## Fase 2 (19.0.2.0.0): recibe las lecturas de odómetro y guarda los links hacia Community
+- `fleet.vehicle.odometer`: `community_ref` (único), `origin_base_url`, `community_url` ("Ver en Community"), `origen` (manual / técnico / estimado) y `detalle`;
+  `sync_from_community(vals)` hace upsert por `community_ref` (resuelve el vehículo por su id de Enterprise).
+- `fleet.vehicle`: `community_vehicle_ref`, `community_base_url`, `community_url`; `construtec_set_community_link(enlaces)` lo llama Community para dejar el link de regreso
+  (solo guarda el enlace, no toca datos).
+
 ## Pendiente (fases siguientes)
-Recibir en Enterprise las lecturas de odómetro que genera Community (fase 2) y el costo de vehículo por ticket (fase 4).
+El costo de vehículo por ticket (fase 4).
 
 ## Verificado (2026-12-02, `flota_enterprise`, copia local)
 Crear con cargo → fecha automática y mapa; latitud fuera de rango, una sola coordenada y cargo negativo se rechazan; un usuario de

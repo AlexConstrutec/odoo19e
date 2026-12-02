@@ -22,6 +22,7 @@
                             <field name="parqueo_lng"/>
                             <field name="parqueo_mapa" widget="url" invisible="not parqueo_mapa" text="Ver en el mapa"/>
                             <field name="odometro_inicial"/>
+                            <field name="community_url" widget="url" invisible="not community_url" text="Ver en Community"/>
                         </group>
                     </group>
                 </page>
@@ -48,6 +49,30 @@
             <xpath expr="//search" position="inside">
                 <filter name="sin_cargo_km" string="Sin cargo por km" domain="[('cargo_km', '=', 0)]"/>
                 <filter name="sin_parqueo" string="Sin ubicación de parqueo" domain="[('parqueo_lat', '=', 0), ('parqueo_lng', '=', 0)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="fleet_vehicle_odometer_view_form_construtec" model="ir.ui.view">
+        <field name="name">fleet.vehicle.odometer.form.construtec</field>
+        <field name="model">fleet.vehicle.odometer</field>
+        <field name="inherit_id" ref="fleet.fleet_vehicle_odometer_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='date']" position="after">
+                <field name="origen"/>
+                <field name="detalle" invisible="not detalle"/>
+                <field name="community_url" widget="url" invisible="not community_url" text="Ver en Community"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="fleet_vehicle_odometer_view_tree_construtec" model="ir.ui.view">
+        <field name="name">fleet.vehicle.odometer.list.construtec</field>
+        <field name="model">fleet.vehicle.odometer</field>
+        <field name="inherit_id" ref="fleet.fleet_vehicle_odometer_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='value']" position="after">
+                <field name="origen" optional="show"/>
             </xpath>
         </field>
     </record>
