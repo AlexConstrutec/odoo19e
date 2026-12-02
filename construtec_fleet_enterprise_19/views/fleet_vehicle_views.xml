@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="fleet_vehicle_view_form_construtec" model="ir.ui.view">
+        <field name="name">fleet.vehicle.form.construtec</field>
+        <field name="model">fleet.vehicle</field>
+        <field name="inherit_id" ref="fleet.fleet_vehicle_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='note']" position="before">
+                <page string="Costo y parqueo" name="page_costo_parqueo">
+                    <group>
+                        <group string="Cargo por kilómetro (Finanzas)" name="group_cargo_km">
+                            <field name="cargo_km"
+                                  />
+                            <field name="cargo_km_fecha"/>
+                            <div class="text-muted" colspan="2">
+                                Monto por kilómetro recorrido que se carga al ticket. Incluye combustible, manejo,
+                                desgaste y una cierta depreciación. Lo define Finanzas.
+                            </div>
+                        </group>
+                        <group string="Ubicación del parqueo" name="group_parqueo">
+                            <field name="parqueo_lat"/>
+                            <field name="parqueo_lng"/>
+                            <field name="parqueo_mapa" widget="url" invisible="not parqueo_mapa" text="Ver en el mapa"/>
+                            <field name="odometro_inicial"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="fleet_vehicle_view_tree_construtec" model="ir.ui.view">
+        <field name="name">fleet.vehicle.list.construtec</field>
+        <field name="model">fleet.vehicle</field>
+        <field name="inherit_id" ref="fleet.fleet_vehicle_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='vin_sn']" position="after">
+                <field name="cargo_km" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="fleet_vehicle_view_search_construtec" model="ir.ui.view">
+        <field name="name">fleet.vehicle.search.construtec</field>
+        <field name="model">fleet.vehicle</field>
+        <field name="inherit_id" ref="fleet.fleet_vehicle_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter name="sin_cargo_km" string="Sin cargo por km" domain="[('cargo_km', '=', 0)]"/>
+                <filter name="sin_parqueo" string="Sin ubicación de parqueo" domain="[('parqueo_lat', '=', 0), ('parqueo_lng', '=', 0)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

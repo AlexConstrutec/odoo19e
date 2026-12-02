@@ -1,0 +1,27 @@
+# CLAUDE.md
+
+`construtec_fleet_enterprise_19`: **solo Enterprise** (2026-12-02, Flota fase 1). Agrega al vehículo de Flota (`fleet.vehicle`) lo que
+Community necesita para costear tickets. `depends: fleet, account`.
+
+Propuesta completa: `documentos/PROPUESTA_VEHICULOS_Y_COSTEO_DE_TICKETS_2026-12-02.md` (repo Community).
+
+## Campos
+- `cargo_km` (monetario, con `tracking`): **cargo por kilómetro recorrido**, un solo monto que ya incluye todo (combustible, manejo,
+  desgaste y una cierta depreciación; la depreciación contable es otra cosa). **Solo Finanzas** lo escribe: `write()`/`create()` exigen
+  `account.group_account_manager` (el sudo y los superusuarios pasan). `cargo_km_fecha` se llena sola con la fecha del último cambio.
+- `parqueo_lat` / `parqueo_lng` (`digits=(10,7)`) + `parqueo_mapa` (link OpenStreetMap calculado): ubicación GPS del parqueo. Se
+  capturan las dos o ninguna; fuera de rango se rechaza.
+- `odometro_inicial`: lectura con la que el vehículo entra al sistema; Community la usa de base para estimar el odómetro por GPS.
+- Pestaña **Costo y parqueo** en el formulario, columna "Cargo por km" en la lista y filtros "Sin cargo por km" / "Sin ubicación de parqueo".
+
+## Cómo se usa desde Community
+Community **jala** estos vehículos (tarea `vehiculos`, `construtec_fleet_19`) con las credenciales `payment_order_sync_*`; el campo
+`fleet.vehicle` no empuja nada. Enterprise manda: allá se editan los cuatro campos y en Community son de solo lectura. El tipo de
+vehículo (catálogo de dimensionamiento) **no existe aquí** y nunca viaja a Enterprise.
+
+## Pendiente (fases siguientes)
+Recibir en Enterprise las lecturas de odómetro que genera Community (fase 2) y el costo de vehículo por ticket (fase 4).
+
+## Verificado (2026-12-02, `flota_enterprise`, copia local)
+Crear con cargo → fecha automática y mapa; latitud fuera de rango, una sola coordenada y cargo negativo se rechazan; un usuario de
+Flota sin Contabilidad no puede cambiar el cargo pero sí el parqueo; la lista y el formulario cargan.
