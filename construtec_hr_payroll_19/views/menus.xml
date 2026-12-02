@@ -19,6 +19,8 @@
     <!-- División Horas Extra -->
     <menuitem id="menu_division_horas_extra" name="Horas Extra" parent="menu_alteraciones_salariales" sequence="4"/>
     <menuitem id="menu_hr_overtime" name="Horas Extra" parent="menu_division_horas_extra" action="action_hr_overtime"/>
+    <menuitem id="menu_hr_overtime_propuesta" name="Propuestas de horas extra" parent="menu_division_horas_extra"
+              action="action_hr_overtime_propuesta" sequence="5"/>
     <menuitem id="menu_hr_overtime_shift" name="Jornadas de Hora Extra" parent="menu_division_horas_extra" action="action_hr_overtime_shift"/>
 
     <!-- División Bonificación Productividad -->

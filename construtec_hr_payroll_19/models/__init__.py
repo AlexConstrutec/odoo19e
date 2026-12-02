@@ -14,3 +14,4 @@ from . import hr_payslip_prestaciones
 from . import account_payment
 from . import account_move
 from . import hr_nivel_puesto
+from . import hr_overtime_propuesta

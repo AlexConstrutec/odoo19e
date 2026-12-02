@@ -1,6 +1,6 @@
 {
     'name': 'Construtec Nómina',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'category': 'Human Resources/Payroll',
     'summary': 'Préstamos, anticipos, calificaciones, prestaciones y pago de nóminas',
     'author': 'Alex Martínez',
@@ -26,6 +26,7 @@
         'data/sequences.xml',
         'data/hr_payslip_input_types.xml',
         'views/hr_overtime_views.xml',
+        'views/hr_overtime_propuesta_views.xml',
         'views/hr_version_views.xml',
         #'views/hr_work_entry_views.xml',
         'views/hr_qualification_views.xml',
