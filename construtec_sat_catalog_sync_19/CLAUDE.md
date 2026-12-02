@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+> **Actualización 2026-12-01 (1.2.0): lo que esta página dice de un cron propio, del catálogo de proveedores y de la ventana de 7 días ya no aplica; ver «Sincronizaciones desglosadas» al final.**
+
 ## What this module is — now deployed in BOTH Community and Enterprise
 
 Originally built as Community-only (the receiving side of the catalog Enterprise builds from imported SAT invoices). Since the "Anticipo Materiales" catalog integration (`construtec_account_payment_order_19`, sección "Catálogo SAT en la Solicitud de Materiales"), this exact module/model also lives in Enterprise (this copy), and in Community (`Odoo19C\server\odoo19c\construtec_sat_catalog_sync_19`, same folder copied verbatim, kept in sync manually) — **same `_name`, same fields, same file layout on both sides**, per explicit user request ("que sea el mismo nombre de modelo... reflejarse en ambos Odoo"). Whatever consumes this catalog (`construtec_account_payment_order_19`'s Materiales tab, or anything else) depends on this module directly, on either edition.
@@ -336,3 +338,13 @@ es historia.
 - En Enterprise estos campos los calcula `construtec_account_19` sobre el modelo real.
 - Versión 19.0.1.1.0. Los vínculos de las requisiciones los migra `construtec_account_payment_order_19`
   (19.0.1.20.0).
+
+## Sincronizaciones desglosadas (2026-12-01, 19.0.1.2.0)
+
+Cada dato que Community jala de Enterprise es ahora una **tarea** (`construtec.sync.task`, en `construtec_account_payment_order_19`), con su cron, su orden por dependencia y su cola de reintento (ver el CLAUDE.md de ese módulo). Lo que cambió aquí:
+
+- **Sin cron propio.** `data/ir_cron_materials_catalog_sync.xml` y `_cron_sync_materials_catalog_from_enterprise()` se eliminaron (antes un solo cron corría catálogo + proveedores + Documentos SAT en cadena). Ahora son las tareas `catalogo_materiales` y `docs_sat` (nivel 0), cada una con su cron en `construtec_account_payment_order_19/data/sync_tasks.xml`. Los botones «Sincronizar ahora» de Ajustes pasaron a la lista «Sincronizaciones».
+- **`construtec.materials.vendor.mirror` ya no se llena** (decisión del usuario, 2026-12-01). Se conserva todo lo que ya tiene, pero `_sync_vendor_catalog_from_enterprise()` es un stub que no consulta Enterprise, «Cargar Cotización» no crea filas ahí (un proveedor nuevo viaja solo como texto) y el campo «Proveedor Sugerido» no permite «Crear». Los proveedores viven en `res.partner` (etiqueta Proveedores), importados por la tarea `contactos`.
+- **Documentos SAT por cursor.** `fetch_sat_documents(..., extra_domain, limit)` trae solo lo modificado desde el último cursor (`write_date`, paginación por `(write_date, id)`, lotes de `batch_size`) en lugar de la ventana de 7 días; primera corrida = todo, en lotes. Si el marco de tareas no está instalado, cae en la ventana de 7 días como antes (`'construtec.sync.task' in self.env`).
+- **`partner_origin_id`** (Integer) en la réplica `construtec.sat.document`: el id del contacto en Enterprise de cada documento. La tarea `contactos` importa los proveedores por ese id y no por texto de NIT (los formatos de NIT no siempre coinciden). Solo es un número de referencia, nunca una relación.
+- **En Enterprise** este módulo es idéntico, pero la réplica queda sustituida por el modelo real de `construtec_account_19` (mismo `_name`), así que `partner_origin_id` y `enterprise_write_date` no llegan a existir allá: es inofensivo y ya pasaba con otros campos de la réplica.

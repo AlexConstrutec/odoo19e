@@ -55,3 +55,9 @@ There's no CI — verification is manual, via a disposable test database:
 ```
 
 then check `..\odoo.log` for new `ERROR`/`CRITICAL` lines (the log file is never truncated, so filter by today's date, not just `tail`), and drop the test DB afterward (`dropdb -h localhost -U alex construtec_test`, password `123`). For business-logic changes, prefer a quick script piped into `odoo-bin shell` over trusting "it installed cleanly" — several real bugs in this codebase (wrong field names, broken view inheritance, missing sequences) only surfaced when something was actually exercised at runtime, not at install time.
+
+## Sincronización con Community (2026-12-01)
+
+Community jala de Enterprise; Enterprise no empuja nada hacia Community. El marco de tareas `construtec.sync.task` (un cron por dato, orden por dependencia, reintento, cursor por `write_date`) vive solo en Community (`construtec_account_payment_order_19` 1.38.0) y **no se portó aquí**: todas sus tareas serían «no aplica». Aquí solo se portó que `construtec.materials.vendor.mirror` deje de llenarse (módulo 1.37.1) y `construtec_sat_catalog_sync_19` 1.2.0 (sin cron propio). Lo que Enterprise le sirve a Community son consultas de solo lectura por `write_date`, verificadas en una copia local (ver el CLAUDE.md de `construtec_account_payment_order_19`).
+
+Este árbol es uno de **tres repositorios** (Community `odoo19c`, este `odoo19e` y el de despliegue `odoo19enterprise`): `odoo19e` y `odoo19enterprise` deben quedar idénticos en los módulos propios, y no se sube nada sin pedirlo.

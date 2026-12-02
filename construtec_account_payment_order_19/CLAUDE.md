@@ -92,3 +92,13 @@ Pedido del usuario: la hora extra es **lo que cae fuera de la jornada normal del
 - **Menú**: Empleados > Configuración > Jornadas de trabajo (`hr.group_hr_manager` edita, `hr.group_hr_user` lee); el puesto muestra su jornada.
 - **Manda Enterprise**, igual que los niveles de puesto: en Community (`payment_order_role = solicitante`) es un espejo de solo lectura (crear/editar/borrar la jornada, sus días o asignarla a un puesto da error); solo la sincronización lo escribe, con el contexto `construtec_jornada_sync`. La trae `res.company._sync_jornadas()` dentro de "Sincronizar ahora" de empleados (después de los niveles) con `fetch_jornadas()`; empareja puestos **por nombre**, reemplaza los días solo si cambiaron y un puesto sin jornada en Enterprise queda sin jornada. Si Enterprise no tiene el catálogo no toca nada. Solo Community tiene esa sincronización (Enterprise no la necesita).
 - Probado en `community_test_2311` (candado, sincronización idempotente, cambios, puestos sin jornada, sin catálogo) y `enterprise_test_2311` (alta, restricciones, intervalo por día).
+
+
+## Sincronización con Community: Enterprise no jala ni empuja (2026-12-01)
+
+Community es quien jala de Enterprise; Enterprise no empuja nada hacia Community. En Community el módulo (1.38.0) ganó el marco `construtec.sync.task` (una tarea con cron por dato, orden por dependencia, reintento y cursor por `write_date`), y ese marco **no se portó aquí**: todas sus tareas quedarían «no aplica» y esta copia del módulo ni siquiera tiene la parte que jala (jornadas, niveles, usuarios, distribución). Lo que sí se portó (1.37.1):
+
+- El asistente de cotización ya no crea filas en `construtec.materials.vendor.mirror` y el campo «Proveedor Sugerido» no permite «Crear» (ese catálogo dejó de llenarse en todo el proyecto; lo que ya tiene se conserva).
+- `construtec_sat_catalog_sync_19` 1.2.0 (sin cron propio; ver su CLAUDE.md).
+
+**Lo que Enterprise sirve a Community** (consultas de solo lectura, verificadas en una copia local): `construtec.sat.document` (compras) y `res.partner` (clientes, etiqueta «Clientes», proveedores de un Documento SAT) por cursor `write_date`+`id`, `hr.employee` por cursor más sus cambios de cargo (`version_ids.write_date`) y de banco (`bank_account_ids.write_date`), todo con `active_test=False` para que lleguen los archivados. `write_date` no tiene índice en esas tablas; con ~15 000 documentos SAT, ~2 000 contactos y ~100 empleados cada consulta tarda menos de 0,1 s — si los documentos crecen a cientos de miles, conviene un índice.
