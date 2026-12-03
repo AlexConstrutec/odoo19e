@@ -61,6 +61,13 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         help='Total de los costos directos (visitas/atenciones) anotadas en el ticket en '
              'Community, tal como llegó en el último empuje (2026-11-05). Ya está incluido en '
              '`costo_general`.')
+    costo_vehiculo = fields.Monetary(
+        string='Costo de vehículo', currency_field='currency_id',
+        help='Costo de transporte del ticket (km del turno x cargo por km, repartido entre los tickets del técnico '
+             'ese día), tal como llegó en el último empuje de Community (Flota fase 4, 2026-12-02). Ya está '
+             'incluido en `costo_general`.')
+    vehiculo_ids = fields.One2many(
+        'construtec.helpdesk.ticket.mirror.vehiculo', 'mirror_id', string='Costo de vehículo por día', readonly=True)
     intervention_ids = fields.One2many(
         'construtec.helpdesk.ticket.mirror.intervention', 'mirror_id', string='Trabajos realizados con costos',
         readonly=True)
@@ -212,10 +219,10 @@ class ConstructecHelpdeskTicketMirror(models.Model):
             rec.costo_real = sum(vigentes.mapped('costo_real'))
             rec.costo_total = rec.costo_real
 
-    @api.depends('costo_plan', 'costo_real', 'costo_intervenciones')
+    @api.depends('costo_plan', 'costo_real', 'costo_intervenciones', 'costo_vehiculo')
     def _compute_costo_general(self):
         for rec in self:
-            rec.costo_general = rec.costo_plan + rec.costo_real + rec.costo_intervenciones
+            rec.costo_general = rec.costo_plan + rec.costo_real + rec.costo_intervenciones + rec.costo_vehiculo
 
     @api.depends('costo_general', 'margen_porcentaje')
     def _compute_margen_monto(self):
@@ -337,6 +344,7 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         self._resolve_area_enterprise_ref(vals)
         payment_order_refs = vals.pop('payment_order_refs', None)
         intervention_lines = vals.pop('intervention_lines', None)
+        vehiculo_lines = vals.pop('vehiculo_lines', None)
         if 'parent_number' in vals:
             # Igual que la Ubicación: si la clave viene, manda ella (vacía = sin padre). Si el
             # padre todavía no llegó, se crea el espejo solo con su número (el siguiente envío
@@ -363,6 +371,11 @@ class ConstructecHelpdeskTicketMirror(models.Model):
             for line in intervention_lines:
                 self.env['construtec.helpdesk.ticket.mirror.intervention'].create(
                     dict(line, mirror_id=entry.id))
+        if vehiculo_lines is not None:
+            # Igual: Community reenvía el conjunto completo del costo de vehículo.
+            entry.vehiculo_ids.unlink()
+            for line in vehiculo_lines:
+                self.env['construtec.helpdesk.ticket.mirror.vehiculo'].create(dict(line, mirror_id=entry.id))
         return entry.id
 
     @api.model

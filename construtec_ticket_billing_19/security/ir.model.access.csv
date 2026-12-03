@@ -5,3 +5,5 @@ access_mirror_intervention_user,construtec.helpdesk.ticket.mirror.intervention.u
 access_mirror_intervention_manager,construtec.helpdesk.ticket.mirror.intervention.manager,model_construtec_helpdesk_ticket_mirror_intervention,account.group_account_manager,1,1,1,1
 access_construtec_sale_order_mirror_user,construtec.sale.order.mirror.user,model_construtec_sale_order_mirror,account.group_account_invoice,1,1,0,0
 access_construtec_sale_order_mirror_manager,construtec.sale.order.mirror.manager,model_construtec_sale_order_mirror,account.group_account_manager,1,1,1,1
+access_mirror_vehiculo_user,construtec.helpdesk.ticket.mirror.vehiculo.user,model_construtec_helpdesk_ticket_mirror_vehiculo,account.group_account_invoice,1,0,0,0
+access_mirror_vehiculo_manager,construtec.helpdesk.ticket.mirror.vehiculo.manager,model_construtec_helpdesk_ticket_mirror_vehiculo,account.group_account_manager,1,1,1,1

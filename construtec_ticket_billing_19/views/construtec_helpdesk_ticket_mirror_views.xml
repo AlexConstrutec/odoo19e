@@ -24,6 +24,7 @@
                             <field name="costo_plan" readonly="1" />
                             <field name="costo_total" readonly="1" />
                             <field name="costo_intervenciones" readonly="1" />
+                            <field name="costo_vehiculo" readonly="1" />
                             <field name="costo_general" readonly="1" class="fw-bold" />
                             <field name="parent_id" readonly="1" invisible="not parent_id" />
                             <field name="es_proyecto" invisible="1" />
@@ -83,6 +84,21 @@
                                 <field name="observacion" />
                                 <field name="monto" sum="Total" />
                                 <field name="comunicado" string="Comunicado" />
+                                <field name="currency_id" column_invisible="1" />
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Costo de vehículo" invisible="not vehiculo_ids">
+                        <field name="vehiculo_ids" nolabel="1" colspan="2" readonly="1">
+                            <list>
+                                <field name="fecha" />
+                                <field name="tecnico" />
+                                <field name="vehiculo" />
+                                <field name="km" />
+                                <field name="tickets_n" />
+                                <field name="cargo_km" />
+                                <field name="monto" sum="Total" />
+                                <field name="sin_cargo" widget="boolean" />
                                 <field name="currency_id" column_invisible="1" />
                             </list>
                         </field>
