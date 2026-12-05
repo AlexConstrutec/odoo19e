@@ -21,15 +21,10 @@
                             <field name="is_closed" readonly="1" />
                             <field name="analytic_account_id" readonly="1" />
                             <field name="area_analytic_account_id" readonly="1" />
-                            <field name="costo_plan" readonly="1" />
-                            <field name="costo_total" readonly="1" />
-                            <field name="costo_intervenciones" readonly="1" />
-                            <field name="costo_vehiculo" readonly="1" />
-                            <field name="costo_general" readonly="1" class="fw-bold" />
                             <field name="parent_id" readonly="1" invisible="not parent_id" />
                             <field name="es_proyecto" invisible="1" />
-                            <field name="costo_proyecto" readonly="1" class="fw-bold" invisible="not es_proyecto" />
-                            <field name="costo_real_proyecto" readonly="1" invisible="not es_proyecto" />
+                            <field name="costos_desglose_html" nolabel="1" colspan="2" />
+                            <field name="costos_proyecto_html" nolabel="1" colspan="2" invisible="not es_proyecto" />
                             <field name="currency_id" invisible="1" />
                         </group>
                         <group>
@@ -37,32 +32,6 @@
                             <field name="move_id" />
                             <field name="payment_id" readonly="1" invisible="not payment_id" />
                             <field name="received_date" readonly="1" />
-                        </group>
-                    </group>
-                    <group string="Costeo Real según las Requisiciones de Pago" invisible="not payment_order_ids">
-                        <group>
-                            <field name="costo_viaticos" readonly="1" />
-                            <field name="costo_materiales" readonly="1" />
-                            <field name="costo_pago_directo" readonly="1" />
-                        </group>
-                        <group>
-                            <field name="costo_pagos" readonly="1" />
-                            <field name="costo_facturas" readonly="1" />
-                            <field name="costo_traslados" readonly="1" />
-                            <field name="costo_real" readonly="1" class="fw-bold" />
-                            <field name="costo_por_justificar" readonly="1" />
-                        </group>
-                    </group>
-                    <group string="Precio de venta">
-                        <group>
-                            <field name="costo_general" readonly="1" />
-                            <field name="margen_porcentaje" readonly="1" />
-                            <field name="margen_monto" readonly="1" />
-                        </group>
-                        <group>
-                            <field name="precio_sin_iva" readonly="1" />
-                            <field name="iva_monto" readonly="1" />
-                            <field name="precio_total" readonly="1" class="fw-bold" />
                         </group>
                     </group>
                     <group string="Tickets del proyecto" invisible="not child_ids">

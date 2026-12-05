@@ -171,10 +171,10 @@ class AccountPaymentOrder(models.Model):
     costo_real = fields.Monetary(
         string='Costo Real', currency_field='currency_id',
         compute='_compute_costo_real', store=True,
-        help='Lo que la requisición realmente costó: las facturas (sin IVA) si las tiene; si no, los '
+        help='Lo que la requisición realmente costó: el MAYOR entre las facturas (base sin IVA) y los '
              'pagos aplicados; más el material que salió de bodega. Nunca suma pagos y facturas a la '
              'vez, porque son el mismo dinero visto de dos formas. A diferencia de `monto` (lo que '
-             'se pidió).')
+             'se pidió) que no cuenta: si no hay facturas ni pagos, el costo es cero.')
     costo_por_justificar = fields.Monetary(
         string='Por justificar', currency_field='currency_id',
         compute='_compute_costo_real', store=True,
@@ -227,8 +227,9 @@ class AccountPaymentOrder(models.Model):
     @api.depends('costo_facturas', 'costo_pagos', 'facturas_con_iva', 'costo_traslados')
     def _compute_costo_real(self):
         for rec in self:
-            # Cascada: facturas si las hay, si no pagos. Nunca los dos (es el mismo dinero).
-            base = rec.costo_facturas if rec.costo_facturas else rec.costo_pagos
+            # Regla (2026-12-04): el MAYOR entre lo facturado (base sin IVA) y lo pagado. Nunca se suman (es el mismo
+            # dinero) y el monto pedido (`monto`) no cuenta: una requisición es dinero pedido, no un costo.
+            base = max(rec.costo_facturas, rec.costo_pagos)
             rec.costo_real = base + rec.costo_traslados
             rec.costo_por_justificar = (
                 rec.costo_pagos - rec.facturas_con_iva if rec.facturas_con_iva else 0.0)

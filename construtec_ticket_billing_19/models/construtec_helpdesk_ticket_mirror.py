@@ -1,5 +1,6 @@
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 from odoo import api, fields, models
+from .costos_tabla import desglose_proyecto, desglose_ticket
 
 
 class ConstructecHelpdeskTicketMirror(models.Model):
@@ -56,6 +57,28 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         string='Costo real del proyecto', currency_field='currency_id',
         compute='_compute_costo_proyecto', store=True,
         help='Costo Real (facturas + traslados) del padre + el de sus hijos.')
+    plan_proyecto = fields.Monetary(string='Costo por Plan del proyecto', currency_field='currency_id',
+                                    compute='_compute_costo_proyecto', store=True)
+    intervenciones_proyecto = fields.Monetary(string='Trabajos con costo del proyecto', currency_field='currency_id',
+                                              compute='_compute_costo_proyecto', store=True)
+    vehiculo_proyecto = fields.Monetary(string='Vehículo del proyecto', currency_field='currency_id',
+                                        compute='_compute_costo_proyecto', store=True)
+    viaticos_proyecto = fields.Monetary(string='Viáticos del proyecto', currency_field='currency_id',
+                                        compute='_compute_costo_proyecto', store=True)
+    materiales_proyecto = fields.Monetary(string='Materiales del proyecto', currency_field='currency_id',
+                                          compute='_compute_costo_proyecto', store=True)
+    pago_directo_proyecto = fields.Monetary(string='Pagos directos del proyecto', currency_field='currency_id',
+                                            compute='_compute_costo_proyecto', store=True)
+    pagos_proyecto = fields.Monetary(string='Pagos del proyecto', currency_field='currency_id',
+                                     compute='_compute_costo_proyecto', store=True)
+    facturas_proyecto = fields.Monetary(string='Facturas vinculadas del proyecto', currency_field='currency_id',
+                                        compute='_compute_costo_proyecto', store=True)
+    traslados_proyecto = fields.Monetary(string='Traslados de bodega del proyecto', currency_field='currency_id',
+                                         compute='_compute_costo_proyecto', store=True)
+    costos_proyecto_html = fields.Html(string='Costos del proyecto', compute='_compute_costos_proyecto_html',
+                                       sanitize=False)
+    costos_desglose_html = fields.Html(string='Desglose de costos', compute='_compute_costos_desglose_html',
+                                       sanitize=False)
     costo_intervenciones = fields.Monetary(
         string='Trabajos realizados con costos', currency_field='currency_id',
         help='Total de los costos directos (visitas/atenciones) anotadas en el ticket en '
@@ -101,13 +124,13 @@ class ConstructecHelpdeskTicketMirror(models.Model):
     # el costo real actual. Solo cuentan requisiciones Aprobadas/Aplicadas/Liquidadas.
     costo_viaticos = fields.Monetary(
         string='Viáticos', currency_field='currency_id', compute='_compute_costeo_real', store=True,
-        help='`monto` de las requisiciones de Viáticos vigentes.')
+        help='Costo real (facturado o pagado) de las requisiciones de Viáticos vigentes.')
     costo_materiales = fields.Monetary(
         string='Materiales', currency_field='currency_id', compute='_compute_costeo_real', store=True,
-        help='`monto` de las requisiciones de Materiales vigentes.')
+        help='Costo real (facturado o pagado) de las requisiciones de Materiales vigentes.')
     costo_pago_directo = fields.Monetary(
         string='Pagos Directos', currency_field='currency_id', compute='_compute_costeo_real',
-        store=True, help='`monto` de las requisiciones de Pago Directo vigentes.')
+        store=True, help='Costo real (facturado o pagado) de las requisiciones de Pago Directo vigentes.')
     costo_pagos = fields.Monetary(
         string='Pagos', currency_field='currency_id', compute='_compute_costeo_real', store=True,
         help='Salida de dinero real de las requisiciones vigentes (pagos en proceso o pagados). Un '
@@ -205,12 +228,13 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         for rec in self:
             vigentes = rec.payment_order_ids.filtered(
                 lambda o: o.state in ('en_compras', 'aprobado', 'aplicado', 'liquidado'))
+            # 2026-12-04: por tipo se muestra el costo real (facturado o pagado), no el monto pedido.
             rec.costo_viaticos = sum(vigentes.filtered(
-                lambda o: o.tipo == 'anticipo_viaticos').mapped('monto'))
+                lambda o: o.tipo == 'anticipo_viaticos').mapped('costo_real'))
             rec.costo_materiales = sum(vigentes.filtered(
-                lambda o: o.tipo == 'anticipo_materiales').mapped('monto'))
+                lambda o: o.tipo == 'anticipo_materiales').mapped('costo_real'))
             rec.costo_pago_directo = sum(vigentes.filtered(
-                lambda o: o.tipo == 'pago_directo').mapped('monto'))
+                lambda o: o.tipo == 'pago_directo').mapped('costo_real'))
             rec.costo_pagos = sum(vigentes.mapped('costo_pagos'))
             rec.costo_facturas = sum(vigentes.mapped('costo_facturas'))
             rec.costo_traslados = sum(vigentes.mapped('costo_traslados'))
@@ -238,12 +262,48 @@ class ConstructecHelpdeskTicketMirror(models.Model):
             rec.precio_sin_iva = rec.costo_general + rec.margen_monto
             rec.precio_total = rec.precio_sin_iva + rec.iva_monto
 
-    @api.depends('costo_general', 'costo_real', 'child_ids.costo_general', 'child_ids.costo_real')
+    COLUMNAS_PROYECTO = (
+        ('costo_plan', 'plan_proyecto'), ('costo_intervenciones', 'intervenciones_proyecto'),
+        ('costo_vehiculo', 'vehiculo_proyecto'), ('costo_viaticos', 'viaticos_proyecto'),
+        ('costo_materiales', 'materiales_proyecto'), ('costo_pago_directo', 'pago_directo_proyecto'),
+        ('costo_pagos', 'pagos_proyecto'), ('costo_facturas', 'facturas_proyecto'),
+        ('costo_traslados', 'traslados_proyecto'), ('costo_general', 'costo_proyecto'),
+        ('costo_real', 'costo_real_proyecto'))
+
+    @api.depends('costo_plan', 'costo_intervenciones', 'costo_vehiculo', 'costo_viaticos', 'costo_materiales',
+                 'costo_pago_directo', 'costo_pagos', 'costo_facturas', 'costo_traslados', 'costo_general', 'costo_real',
+                 'child_ids.costo_plan', 'child_ids.costo_intervenciones', 'child_ids.costo_vehiculo',
+                 'child_ids.costo_viaticos', 'child_ids.costo_materiales', 'child_ids.costo_pago_directo',
+                 'child_ids.costo_pagos', 'child_ids.costo_facturas', 'child_ids.costo_traslados',
+                 'child_ids.costo_general', 'child_ids.costo_real')
     def _compute_costo_proyecto(self):
         for rec in self:
             rec.es_proyecto = bool(rec.child_ids)
-            rec.costo_proyecto = rec.costo_general + sum(rec.child_ids.mapped('costo_general'))
-            rec.costo_real_proyecto = rec.costo_real + sum(rec.child_ids.mapped('costo_real'))
+            for propio, proyecto in self.COLUMNAS_PROYECTO:
+                rec[proyecto] = rec[propio] + sum(rec.child_ids.mapped(propio))
+
+    def _costos_conceptos(self):
+        return [
+            ('Costo por Plan', 'costo_plan', 'plan_proyecto', 0),
+            ('Requisiciones de pago', 'costo_real', 'costo_real_proyecto', 0),
+            ('Viáticos', 'costo_viaticos', 'viaticos_proyecto', 1),
+            ('Materiales', 'costo_materiales', 'materiales_proyecto', 1),
+            ('Pagos directos', 'costo_pago_directo', 'pago_directo_proyecto', 1),
+            ('Trabajos realizados con costos', 'costo_intervenciones', 'intervenciones_proyecto', 0),
+            ('Vehículo', 'costo_vehiculo', 'vehiculo_proyecto', 0),
+        ]
+
+    def _compute_costos_desglose_html(self):
+        for rec in self:
+            rec.costos_desglose_html = desglose_ticket(self.env, rec, rec._costos_conceptos())
+
+    @api.depends('es_proyecto', 'child_ids')
+    def _compute_costos_proyecto_html(self):
+        for rec in self:
+            if not rec.es_proyecto:
+                rec.costos_proyecto_html = False
+                continue
+            rec.costos_proyecto_html = desglose_proyecto(self.env, rec, rec.child_ids, rec._costos_conceptos())
 
     @api.depends('move_id.state', 'move_id.payment_state', 'move_id.reconciled_payment_ids')
     def _compute_billing_state(self):

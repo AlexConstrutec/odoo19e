@@ -230,3 +230,12 @@ Modelo `construtec.sale.order.mirror` (Facturación > Clientes > Pedidos (Commun
 - `billing_state`/`payment_id` derivados de la factura (igual que el espejo de tickets); Community los trae con su cron de pull. URL cruzada: `community_url`.
 - Permisos: mismos grupos que el espejo de tickets (usuario de integración en "Facturación: Administrador"). Probado por shell en `enterprise_test_4_noviembre` (15/15). Publicar este módulo antes que `construtec_sale_tickets_19` 1.3.0.
 - **Costo de vehículo (Flota fase 4, 2026-12-02):** Community manda `costo_vehiculo` y `vehiculo_lines` (origin_id/fecha/tecnico/vehiculo/km/tickets_n/cargo_km/monto/sin_cargo) en cada empuje; el espejo guarda el total y reemplaza sus líneas (`construtec.helpdesk.ticket.mirror.vehiculo`, solo lectura), y `costo_general` lo suma. Desplegar Enterprise antes que Community. Una versión vieja de Community sin esas claves no borra lo recibido.
+
+- **Padre hereda por columna (2026-12-04):** el espejo calcula `plan_proyecto`, `intervenciones_proyecto`, `vehiculo_proyecto`, `viaticos_proyecto`, `materiales_proyecto`, `pago_directo_proyecto`, `pagos_proyecto`, `facturas_proyecto`, `traslados_proyecto`,
+  `costo_proyecto` y `costo_real_proyecto` (propio + hijos, un nivel) y muestra la tabla `costos_proyecto_html` (Propio / Hijos / Total) en el formulario del padre.
+
+## Tablas de costos amigables (2026-12-04)
+- En lugar de la lista plana de campos, la pestaña Otra Información muestra tablas HTML (`costos_desglose_html`): Costo del ticket (plan, requisiciones con sus tipos como sub-filas, trabajos, vehículo, total y %), Precio de venta
+  y "Cómo se formó el costo de las requisiciones" (facturas, pagos, traslados). Margen %, margen monto e IVA siguen siendo campos editables debajo (solo Finanzas/Comercial).
+- Por tipo (`costo_viaticos`, `costo_materiales`, `costo_pago_directo`) ahora se guarda el **costo real** (facturado o pagado) de las requisiciones de ese tipo, no el monto pedido: las sub-filas suman las Requisiciones de pago;
+  si hubiera otro tipo, aparece "Otros tipos". Migración `19.0.1.22.0` recalcula esos campos y los del proyecto.

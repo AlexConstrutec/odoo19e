@@ -102,3 +102,8 @@ Community es quien jala de Enterprise; Enterprise no empuja nada hacia Community
 - `construtec_sat_catalog_sync_19` 1.2.0 (sin cron propio; ver su CLAUDE.md).
 
 **Lo que Enterprise sirve a Community** (consultas de solo lectura, verificadas en una copia local): `construtec.sat.document` (compras) y `res.partner` (clientes, etiqueta «Clientes», proveedores de un Documento SAT) por cursor `write_date`+`id`, `hr.employee` por cursor más sus cambios de cargo (`version_ids.write_date`) y de banco (`bank_account_ids.write_date`), todo con `active_test=False` para que lleguen los archivados. `write_date` no tiene índice en esas tablas; con ~15 000 documentos SAT, ~2 000 contactos y ~100 empleados cada consulta tarda menos de 0,1 s — si los documentos crecen a cientos de miles, conviene un índice.
+
+## Costo real de una requisición: el MAYOR entre facturado y pagado (2026-12-04, módulo v19.0.1.39.0 en Community, 19.0.1.38.0 en Enterprise)
+- `costo_real` = `max(costo_facturas, costo_pagos) + costo_traslados`. **El monto pedido (`monto`) nunca cuenta**: una requisición es dinero pedido, no un costo; si no hay facturas ni pagos, el costo es 0.
+  Antes era "facturas si las hay, si no pagos". `costo_facturas` es la base SIN IVA y `costo_pagos` lleva IVA: si ambos existen, normalmente gana el pago (queda incluido el IVA); es la regla pedida, a revisar si estorba.
+- Migración `19.0.1.39.0` (Community) / `19.0.1.38.0` (Enterprise): recalcula `costo_real` de todas las requisiciones y, por dependencia, los costos de los tickets. Las tres copias del módulo ya no son idénticas: se editó cada una.
