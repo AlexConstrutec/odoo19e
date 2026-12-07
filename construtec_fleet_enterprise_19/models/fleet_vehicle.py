@@ -15,6 +15,9 @@ class FleetVehicle(models.Model):
     parqueo_lat = fields.Float(string='Parqueo: latitud', digits=(10, 7), tracking=True)
     parqueo_lng = fields.Float(string='Parqueo: longitud', digits=(10, 7), tracking=True)
     parqueo_mapa = fields.Char(string='Mapa del parqueo', compute='_compute_parqueo_mapa')
+    parqueo_mapa_widget = fields.Char(
+        string='Mapa del parqueo', compute='_compute_parqueo_mapa_widget', inverse='_inverse_parqueo_mapa_widget',
+        readonly=False, help='Solo sostiene el mapa interactivo: lo que se guarda es la latitud y la longitud.')
     odometro_inicial = fields.Float(
         string='Odómetro inicial',
         help='Lectura con la que el vehículo entra al sistema. Community la usa como base para estimar el '
@@ -44,6 +47,13 @@ class FleetVehicle(models.Model):
                                 'community_base_url': e.get('base_url') or False})
                 n += 1
         return n
+
+    def _compute_parqueo_mapa_widget(self):
+        for rec in self:
+            rec.parqueo_mapa_widget = False
+
+    def _inverse_parqueo_mapa_widget(self):
+        return
 
     @api.depends('parqueo_lat', 'parqueo_lng')
     def _compute_parqueo_mapa(self):

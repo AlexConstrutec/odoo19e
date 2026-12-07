@@ -32,7 +32,11 @@ const DEFAULT_CENTER = [15.4, -90.4];
 
 export class GeoMapField extends Component {
     static template = "construtec_analytic_geo_19.GeoMapField";
-    static props = { ...standardFieldProps };
+    static props = {
+        ...standardFieldProps,
+        latField: { type: String, optional: true },
+        lngField: { type: String, optional: true },
+    };
 
     setup() {
         this.mapRef = useRef("map");
@@ -53,11 +57,19 @@ export class GeoMapField extends Component {
         );
     }
 
+    // Por defecto lee/escribe geo_latitude y geo_longitude (cuentas analíticas); otros modelos indican sus campos con
+    // options="{'lat_field': 'parqueo_lat', 'lng_field': 'parqueo_lng'}" (por ejemplo el parqueo de un vehículo).
+    get latField() {
+        return this.props.latField || "geo_latitude";
+    }
+    get lngField() {
+        return this.props.lngField || "geo_longitude";
+    }
     get lat() {
-        return this.props.record.data.geo_latitude || 0;
+        return this.props.record.data[this.latField] || 0;
     }
     get lng() {
-        return this.props.record.data.geo_longitude || 0;
+        return this.props.record.data[this.lngField] || 0;
     }
     get hasPoint() {
         return Boolean(this.lat || this.lng);
@@ -116,8 +128,8 @@ export class GeoMapField extends Component {
 
     setPoint(lat, lng) {
         this.props.record.update({
-            geo_latitude: Number(lat.toFixed(7)),
-            geo_longitude: Number(lng.toFixed(7)),
+            [this.latField]: Number(lat.toFixed(7)),
+            [this.lngField]: Number(lng.toFixed(7)),
         });
     }
 
@@ -161,4 +173,8 @@ export class GeoMapField extends Component {
 registry.category("fields").add("construtec_geo_map", {
     component: GeoMapField,
     supportedTypes: ["char"],
+    extractProps: ({ options }) => ({
+        latField: options.lat_field,
+        lngField: options.lng_field,
+    }),
 });

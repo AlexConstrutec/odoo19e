@@ -21,6 +21,8 @@
                             <field name="parqueo_lat"/>
                             <field name="parqueo_lng"/>
                             <field name="parqueo_mapa" widget="url" invisible="not parqueo_mapa" text="Ver en el mapa"/>
+                            <field name="parqueo_mapa_widget" widget="construtec_geo_map" nolabel="1" colspan="2"
+                                   options="{'lat_field': 'parqueo_lat', 'lng_field': 'parqueo_lng'}"/>
                             <field name="odometro_inicial"/>
                             <field name="community_url" widget="url" invisible="not community_url" text="Ver en Community"/>
                         </group>

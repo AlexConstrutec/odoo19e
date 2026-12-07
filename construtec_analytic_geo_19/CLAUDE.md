@@ -13,3 +13,7 @@ Región y coordenada exacta (con mapa Leaflet/OpenStreetMap) en `account.analyti
 ## Corrección: el mapa no dejaba seleccionar (2026-11-06, 19.0.1.2.0)
 - Bug real, visto en navegador: `geo_map` es un campo calculado y Odoo los marca solo lectura, así que el widget (`props.readonly`) no activaba el clic ni el arrastre. Arreglo: `readonly=False` en `geo_map`. Además se quitó el control de capas de Leaflet (su icono necesita `layers.png`, que no está en la copia de Leaflet) y se reemplazó por botones Calles/Satélite propios.
 - Verificado en el navegador (copia `community_test_4_noviembre`, puerto 8069): clic coloca el pin y llena latitud/longitud, satélite funciona, guardar sin errores. El 404 de recurso en consola no viene de este módulo.
+
+## Mapa reutilizable por otros modelos (2026-12-07)
+- El widget `construtec_geo_map` ya no está atado a `geo_latitude`/`geo_longitude`: acepta `options="{'lat_field': '...', 'lng_field': '...'}"` (por defecto, los de la cuenta analítica). Lo usa el parqueo de los vehículos de Flota
+  (`parqueo_lat`/`parqueo_lng`). Editable: clic en el mapa, arrastrar el pin o "Mi ubicación"; solo lectura si el campo o el registro lo son. Cambio compatible con las vistas existentes.
