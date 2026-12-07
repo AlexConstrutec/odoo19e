@@ -61,6 +61,7 @@
             <xpath expr="//field[@name='date']" position="after">
                 <field name="origen"/>
                 <field name="detalle" invisible="not detalle"/>
+                <field name="tickets_texto" invisible="not tickets_texto"/>
                 <field name="community_url" widget="url" invisible="not community_url" text="Ver en Community"/>
             </xpath>
         </field>
@@ -73,6 +74,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='value']" position="after">
                 <field name="origen" optional="show"/>
+                <field name="tickets_texto" optional="show"/>
             </xpath>
         </field>
     </record>

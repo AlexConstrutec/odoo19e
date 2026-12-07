@@ -12,6 +12,8 @@ class FleetVehicleOdometer(models.Model):
         [('manual', 'Manual'), ('tecnico', 'Capturado por el técnico'), ('estimado', 'Estimado por GPS')],
         string='Origen', default='manual', required=True)
     detalle = fields.Char(string='Detalle', readonly=True)
+    tickets_texto = fields.Char(string='Tickets', readonly=True,
+                                help='Tickets de Community a los que pertenece la lectura (número y título).')
 
     _community_ref_uniq = models.Constraint(
         'unique(community_ref)', 'Ya existe una lectura con esa referencia de Community.')
@@ -38,7 +40,8 @@ class FleetVehicleOdometer(models.Model):
         datos = {
             'vehicle_id': vehiculo.id, 'date': vals.get('fecha') or fields.Date.context_today(self),
             'value': vals.get('value') or 0.0, 'origen': vals.get('origen') or 'manual',
-            'detalle': vals.get('detalle') or False, 'origin_base_url': vals.get('origin_base_url') or False}
+            'detalle': vals.get('detalle') or False, 'origin_base_url': vals.get('origin_base_url') or False,
+            'tickets_texto': vals.get('tickets') or False}
         existente = self.sudo().search([('community_ref', '=', ref)], limit=1)
         if existente:
             existente.write(datos)

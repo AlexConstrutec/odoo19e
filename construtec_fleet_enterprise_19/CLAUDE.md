@@ -31,3 +31,5 @@ El costo de vehículo por ticket (fase 4).
 ## Verificado (2026-12-02, `flota_enterprise`, copia local)
 Crear con cargo → fecha automática y mapa; latitud fuera de rango, una sola coordenada y cargo negativo se rechazan; un usuario de
 Flota sin Contabilidad no puede cambiar el cargo pero sí el parqueo; la lista y el formulario cargan.
+
+- **Tickets en las lecturas (2026-12-07, v19.0.2.1.0):** `construtec.fleet.odometer` recibe `tickets` (texto con los tickets de la asignación en Community) y lo guarda en `tickets_texto`, visible en Flota > Odómetro (lista y formulario).
