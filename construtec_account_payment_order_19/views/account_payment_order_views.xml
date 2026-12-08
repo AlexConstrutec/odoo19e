@@ -421,8 +421,9 @@
                                     <field name="uom_name" optional="show" readonly="parent.state != 'borrador'"/>
                                     <field name="qty" readonly="parent.state not in ('borrador', 'en_compras')"/>
                                     <field name="estimated_price" readonly="parent.state not in ('borrador', 'en_compras')"/>
-                                    <field name="de_bodega" readonly="parent.state != 'borrador'"
-                                           help="Ya está en bodega: solo pido que se traslade. Compras revisa la existencia; si no alcanza, el faltante se compra."/>
+                                    <field name="de_bodega" column_invisible="not parent.es_procesador"
+                                           readonly="parent.state not in ('borrador', 'en_compras')"
+                                           help="Compras (Enterprise) decide aquí si el material sale de bodega (traslado) o se compra. El jefe de técnicos no lo marca: en Community esta columna no se muestra. Si no alcanza la existencia, el faltante se compra."/>
                                     <field name="bodega_revisada" column_invisible="1"/>
                                     <field name="qty_trasladar" column_invisible="not parent.es_procesador"
                                            readonly="parent.state != 'en_compras' or not de_bodega"/>

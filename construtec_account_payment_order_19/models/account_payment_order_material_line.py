@@ -53,10 +53,10 @@ class AccountPaymentOrderMaterialLine(models.Model):
 
     de_bodega = fields.Boolean(
         string='Bodega',
-        help='El jefe de técnicos sabe que este material ya está en bodega y pide que se traslade '
-             '(no se compra). Compras (Enterprise) revisa la existencia: si no alcanza, el faltante '
-             'sí se compra. Una línea de bodega no pide dinero hasta que Compras define cuánto '
-             'comprar (2026-10-27).')
+        help='Lo decide Compras en Enterprise (desde 2026-12-08 el jefe de técnicos ya no lo marca: '
+             'solo pide lo que necesita). Compras revisa la existencia: lo que hay en bodega se '
+             'traslada y el faltante se compra. Una línea de bodega no pide dinero hasta que Compras '
+             'define cuánto comprar.')
     bodega_revisada = fields.Boolean(
         string='Existencia revisada', readonly=True, copy=False,
         help='Compras ya definió cuánto se traslada y cuánto se compra de esta línea de bodega.')
@@ -91,6 +91,17 @@ class AccountPaymentOrderMaterialLine(models.Model):
                 raise ValidationError(self.env._(
                     'La cantidad a trasladar de "%s" debe estar entre 0 y la cantidad pedida.',
                     line.product_name))
+
+    def write(self, vals):
+        """Compras decide traslado o compra (`de_bodega`); una vez revisada la existencia ya no se
+        cambia, porque de ello dependen las cantidades a trasladar y a comprar."""
+        if 'de_bodega' in vals:
+            for line in self:
+                if bool(vals['de_bodega']) != line.de_bodega and line.bodega_revisada:
+                    raise ValidationError(self.env._(
+                        'La existencia de "%s" ya fue revisada: no se puede cambiar entre traslado y compra.',
+                        line.product_name))
+        return super().write(vals)
 
     @api.model_create_multi
     def create(self, vals_list):

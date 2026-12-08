@@ -107,3 +107,6 @@ Community es quien jala de Enterprise; Enterprise no empuja nada hacia Community
 - `costo_real` = `max(costo_facturas, costo_pagos) + costo_traslados`. **El monto pedido (`monto`) nunca cuenta**: una requisición es dinero pedido, no un costo; si no hay facturas ni pagos, el costo es 0.
   Antes era "facturas si las hay, si no pagos". `costo_facturas` es la base SIN IVA y `costo_pagos` lleva IVA: si ambos existen, normalmente gana el pago (queda incluido el IVA); es la regla pedida, a revisar si estorba.
 - Migración `19.0.1.39.0` (Community) / `19.0.1.38.0` (Enterprise): recalcula `costo_real` de todas las requisiciones y, por dependencia, los costos de los tickets. Las tres copias del módulo ya no son idénticas: se editó cada una.
+
+### 2026-12-08: Compras decide traslado o compra (no el jefe de técnicos)
+La casilla «Bodega» (`de_bodega`) de las líneas de Materiales ya no se muestra en Community (`column_invisible="not parent.es_procesador"`): el jefe solo pide lo que necesita. En Enterprise, Compras la marca por línea mientras la Orden está en Borrador o En compras, y luego usa «Revisar existencias». Una vez revisada la línea (`bodega_revisada`) ya no se cambia (`write()` de la línea). Las líneas que llegan de Community vienen sin marca, es decir, todo se trata como compra hasta que Compras decida.
