@@ -201,7 +201,7 @@ class AccountPaymentOrder(models.Model):
             else:
                 rec.facturas_con_iva = rec.facturas_con_iva  # Community: lo escribe el pull
 
-    @api.depends('pago_ids.amount_company_currency_signed', 'pago_ids.state')
+    @api.depends('pago_ids.amount_company_currency_signed', 'pago_ids.amount', 'pago_ids.state')
     def _compute_costo_pagos(self):
         for rec in self:
             if rec.company_id.payment_order_role == 'procesador':

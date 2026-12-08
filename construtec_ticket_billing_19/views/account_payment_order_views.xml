@@ -23,7 +23,7 @@
                        options="{'no_create': True}" />
             </field>
             <!-- El Área de Negocio vive en la pestaña Información (2026-11-16). Siempre visible. -->
-            <xpath expr="//page/group/field[@name='tipo_cuenta']/.." position="before">
+            <xpath expr="//field[@name='info_requisicion_html']" position="before">
                 <group string="Área de negocio">
                     <field name="area_analytic_account_id" string="Área de negocio" />
                 </group>

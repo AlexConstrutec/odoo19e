@@ -455,38 +455,13 @@
                                     invisible="sync_state != 'error'"/>
                         </page>
                         <page string="Información">
-                            <group invisible="tipo not in ('anticipo_viaticos', 'anticipo_materiales')">
-                                <field name="tipo_cuenta"/>
-                            </group>
-                            <group invisible="tipo != 'anticipo_viaticos'">
-                                <group>
-                                    <field name="departamento"/>
-                                    <field name="puesto"/>
-                                    <field name="telefono"/>
-                                    <field name="correo"/>
-                                </group>
-                                <group>
-                                    <field name="cuenta_acreditar"/>
-                                    <field name="banco"/>
-                                    <field name="user_id"/>
-                                </group>
-                            </group>
-                            <group string="Costo Real (facturas o pagos, más traslados)"
-                                   invisible="not costo_facturas and not costo_pagos and not costo_traslados">
-                                <field name="costo_pagos"/>
-                                <field name="costo_facturas"/>
-                                <field name="facturas_con_iva" optional="hide"/>
-                                <field name="costo_traslados"/>
-                                <field name="costo_real" class="fw-bold"/>
-                                <field name="costo_por_justificar"
-                                       invisible="not facturas_con_iva"/>
-                            </group>
-                            <group string="Vínculo Community / Enterprise"
-                                   invisible="not community_url and not enterprise_url">
-                                <field name="community_url" widget="url" invisible="not community_url"
-                                       string="Ver Requisición en Community"/>
-                                <field name="enterprise_url" widget="url" invisible="not enterprise_url"
-                                       string="Ver Requisición en Enterprise"/>
+                            <field name="info_requisicion_html" nolabel="1"/>
+                            <group string="Datos del solicitante" invisible="tipo != 'anticipo_viaticos' or state != 'borrador'">
+                                <field name="departamento"/>
+                                <field name="puesto"/>
+                                <field name="telefono"/>
+                                <field name="correo"/>
+                                <field name="user_id"/>
                             </group>
                             <p class="text-muted" invisible="community_url or enterprise_url">
                                 Todavía no hay vínculo con la otra instalación: aparece cuando la
