@@ -63,7 +63,8 @@
             <xpath expr="//field[@name='date']" position="after">
                 <field name="origen"/>
                 <field name="detalle" invisible="not detalle"/>
-                <field name="tickets_texto" invisible="not tickets_texto"/>
+                <field name="ticket_mirror_id" invisible="not ticket_mirror_id" options="{'no_create': True}"/>
+                <field name="ticket_mirror_ids" widget="many2many_tags" invisible="not ticket_mirror_ids" options="{'no_create': True}"/>
                 <field name="community_url" widget="url" invisible="not community_url" text="Ver en Community"/>
             </xpath>
         </field>
@@ -76,7 +77,8 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='value']" position="after">
                 <field name="origen" optional="show"/>
-                <field name="tickets_texto" optional="show"/>
+                <field name="ticket_mirror_id" optional="show" options="{'no_create': True}"/>
+                <field name="ticket_mirror_ids" widget="many2many_tags" optional="hide" options="{'no_create': True}"/>
             </xpath>
         </field>
     </record>

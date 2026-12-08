@@ -35,3 +35,6 @@ Flota sin Contabilidad no puede cambiar el cargo pero sí el parqueo; la lista y
 - **Tickets en las lecturas (2026-12-07, v19.0.2.1.0):** `construtec.fleet.odometer` recibe `tickets` (texto con los tickets de la asignación en Community) y lo guarda en `tickets_texto`, visible en Flota > Odómetro (lista y formulario).
 
 - **Mapa del parqueo (2026-12-07, v19.0.2.2.0):** la pestaña "Costo y parqueo" tiene un mapa editable (clic, arrastrar el pin o "Mi ubicación") que escribe `parqueo_lat`/`parqueo_lng`; Community lo ve en solo lectura. Usa el widget `construtec_geo_map` de `construtec_analytic_geo_19` (nueva dependencia).
+
+- **Tickets como relación (2026-12-07, v19.0.2.3.0):** la lectura guarda `tickets_numeros` y calcula `ticket_mirror_ids` (Many2many a los espejos de ticket de `construtec_ticket_billing_19`, ahora dependencia) mostrados como etiquetas en Flota > Odómetro. Solo enlaza los tickets que ya llegaron a Enterprise; el texto `tickets_texto` se conserva.
+- **Many2one por llegada (2026-12-07):** `ticket_numero` y `ticket_mirror_id` (espejo del ticket de la llegada); las lecturas del turno completo solo llevan `ticket_mirror_ids`.
