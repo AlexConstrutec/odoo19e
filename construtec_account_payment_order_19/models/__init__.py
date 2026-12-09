@@ -25,3 +25,4 @@ from . import account_payment_order_export_transferencia_wizard
 from . import account_payment_order_aplicar_wizard
 from . import account_payment_order_bulk_import_wizard_line
 from . import account_payment_order_bulk_import_wizard
+from . import account_payment_tiempos
