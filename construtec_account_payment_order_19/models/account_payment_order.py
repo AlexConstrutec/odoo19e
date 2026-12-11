@@ -582,6 +582,7 @@ class AccountPaymentOrder(models.Model):
     reject_reason = fields.Text(string='Motivo de Rechazo')
     sync_state = fields.Selection([
         ('not_synced', 'No Sincronizada'),
+        ('pendiente', 'Pendiente de envío'),
         ('synced', 'Sincronizada'),
         ('error', 'Error de Sincronización'),
     ], string='Sincronización', default='not_synced', copy=False, tracking=True)
@@ -1696,7 +1697,13 @@ class AccountPaymentOrder(models.Model):
             if self.gasto_mirror_ids:  # un solo técnico (ver arriba): sus facturas pasan a su orden
                 vals['gasto_mirror_ids'] = [(6, 0, self.gasto_mirror_ids.ids)]
             nuevas |= self.create(vals)
-        nuevas.action_submit()
+        # El envío a Enterprise va en segundo plano: con muchas líneas, esperar a Enterprise
+        # orden por orden superaba el minuto y el navegador cortaba la conexión.
+        nuevas.with_context(sync_diferido=True).action_submit()
+        cron = self.env.ref('construtec_account_payment_order_19.ir_cron_payment_order_sync_retry',
+                            raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger()
         self.message_post(body=self.env._(
             'Dividida en %(cantidad)s Orden(es) de Pago (depósito directo a técnicos): '
             '%(nombres)s', cantidad=len(nuevas), nombres=', '.join(nuevas.mapped('name'))))
@@ -1942,6 +1949,10 @@ class AccountPaymentOrder(models.Model):
             company = rec.company_id
             if company.payment_order_role != 'solicitante' or not company.payment_order_sync_enabled:
                 continue
+            if self.env.context.get('sync_diferido'):
+                # Envío en segundo plano (división por técnico): no se espera a Enterprise aquí.
+                rec.write({'sync_state': 'pendiente', 'sync_error': False})
+                continue
             try:
                 remote_id = create_sync_record(
                     company.payment_order_sync_url,
@@ -1973,7 +1984,7 @@ class AccountPaymentOrder(models.Model):
     def _cron_retry_sync(self):
         pending = self.search([
             ('tipo', 'in', SUBMITTABLE_TIPOS),
-            ('sync_state', '=', 'error'),
+            ('sync_state', 'in', ('error', 'pendiente')),
             ('company_id.payment_order_role', '=', 'solicitante'),
             ('company_id.payment_order_sync_enabled', '=', True),
         ])
