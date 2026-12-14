@@ -22,3 +22,5 @@ access_hr_jornada_hr_user,hr.jornada.hr_user,model_hr_jornada,hr.group_hr_user,1
 access_hr_jornada_hr_manager,hr.jornada.hr_manager,model_hr_jornada,hr.group_hr_manager,1,1,1,1
 access_hr_jornada_linea_hr_user,hr.jornada.linea.hr_user,model_hr_jornada_linea,hr.group_hr_user,1,0,0,0
 access_hr_jornada_linea_hr_manager,hr.jornada.linea.hr_manager,model_hr_jornada_linea,hr.group_hr_manager,1,1,1,1
+access_hr_hora_extra_jornada_user,hr.hora.extra.jornada.user,model_hr_hora_extra_jornada,base.group_user,1,0,0,0
+access_hr_hora_extra_jornada_manager,hr.hora.extra.jornada.manager,model_hr_hora_extra_jornada,hr.group_hr_manager,1,1,1,1

@@ -74,7 +74,7 @@ class HrNivelPuesto(models.Model):
             ('struct_id.name', 'not ilike', 'Historico')]
 
     def _recalcular_periodo(self, date_from, date_to):
-        """Promedia por nivel TODOS los recibos de ese período ya generados (Borrador, Validado o Pagado; ver
+        """Toma por nivel, de TODOS los recibos de ese período ya generados (Borrador, Validado o Pagado; ver
         ESTADOS_COSTO) y que no sean de una estructura histórica (no solo los de una nómina: cada departamento
         tiene la suya y un nivel puede estar en varias). Solo cuentan recibos con salario base calculado, o sea,
         la nómina regular y no las de horas extra, bonificaciones o prestaciones, ni un borrador sin calcular.
@@ -106,17 +106,29 @@ class HrNivelPuesto(models.Model):
         return len(por_nivel)
 
     def _guardar_promedio(self, date_from, date_to, filas, provisional=False, prorrateados=0):
+        """Guarda el costo del nivel para el período. Desde 2026-12-14 NO se promedia: el nivel toma el costo
+        de la persona que MÁS cuesta (indicación de la gerencia). Los campos siguen llamándose "promedio" para no
+        romper la sincronización con Community, pero llevan el valor más alto. También guarda la base de la hora
+        extra de esa persona: (salario + bonificación fija + bonificación incentivo) / 30 / 8, la misma base que
+        usan las jornadas de horas extra; Community la multiplica por el factor de la jornada."""
         self.ensure_one()
         n = len(filas)
-        promedio = {c: sum(f[c] for f in filas) / n for c in COMPONENTES}
         company = (self.company_id or self.env.company).sudo()
         excluir_variable = (company['costo_nivel_excluir_bonificacion_fija']
                             if 'costo_nivel_excluir_bonificacion_fija' in company._fields else False)
-        mensual = sum(v for c, v in promedio.items() if c != COMPONENTE_VARIABLE or not excluir_variable)
+
+        def _mensual(f):
+            return sum(v for c, v in f.items() if c != COMPONENTE_VARIABLE or not excluir_variable)
+
+        promedio = max(filas, key=_mensual)
+        mensual = _mensual(promedio)
         dias, horas = self._divisores(self.company_id or self.env.company)
+        hora_extra_base = (promedio['salario'] + promedio['bonificacion_fija']
+                           + promedio['bonificacion_incentivo']) / 30.0 / 8.0
         vals = {
             'empleados': n, 'provisional': provisional, 'prorrateados': prorrateados, 'costo_mensual': mensual, 'costo_dia': mensual / dias,
-            'costo_hora': mensual / dias / horas, **promedio}
+            'costo_hora': mensual / dias / horas, 'hora_extra_base': hora_extra_base,
+            **{c: promedio[c] for c in COMPONENTES}}
         linea = self.sudo().costo_ids.filtered(lambda l: l.date_from == date_from and l.date_to == date_to)
         if linea:
             linea.write(vals)
@@ -129,6 +141,7 @@ class HrNivelPuesto(models.Model):
             nivel.write({
                 'costo_promedio': mensual, 'costo_promedio_dia': vals['costo_dia'],
                 'costo_promedio_hora': vals['costo_hora'], 'empleados_promedio': n,
+                'hora_extra_base': hora_extra_base,
                 'salario_promedio': promedio['salario'],
                 'bonificacion_fija_promedio': promedio['bonificacion_fija'],
                 'bonificacion_incentivo_promedio': promedio['bonificacion_incentivo'],
@@ -208,6 +221,7 @@ class HrNivelPuestoCosto(models.Model):
     costo_mensual = fields.Monetary(string='Costo mensual', currency_field='currency_id')
     costo_dia = fields.Monetary(string='Costo por día', currency_field='currency_id')
     costo_hora = fields.Monetary(string='Costo por hora', currency_field='currency_id')
+    hora_extra_base = fields.Monetary(string='Base hora extra', currency_field='currency_id')
 
     _periodo_uniq = models.Constraint(
         'unique(nivel_id, date_from, date_to)', 'Ya hay un promedio de ese nivel para ese período.')

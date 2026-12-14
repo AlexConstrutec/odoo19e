@@ -42,16 +42,21 @@ class HrNivelPuesto(models.Model):
 
     # Costo promedio vigente = el del último período de nómina validado (se calcula en Enterprise).
     costo_promedio = fields.Monetary(
-        string='Costo promedio mensual', currency_field='currency_id', groups=GRUPO_COSTOS, readonly=True,
-        help='Lo que cuesta al mes, en promedio, una persona de este nivel en la última nómina validada: '
-             'salario + bonificaciones + cargas patronales + reservas.')
+        string='Costo mensual (el más alto)', currency_field='currency_id', groups=GRUPO_COSTOS, readonly=True,
+        help='Lo que cuesta al mes la persona que MÁS cuesta de este nivel en la última nómina (ya no se '
+             'promedia, desde 2026-12-14): salario + bonificaciones + cargas patronales + reservas.')
     costo_promedio_dia = fields.Monetary(
-        string='Costo promedio por día', currency_field='currency_id', groups=GRUPO_COSTOS, readonly=True,
+        string='Costo por día (el más alto)', currency_field='currency_id', groups=GRUPO_COSTOS, readonly=True,
         help='Costo promedio mensual entre los días hábiles por mes de la compañía (22 por defecto). Es la '
              'tarifa con la que se costea el trabajo de un técnico en un ticket.')
     costo_promedio_hora = fields.Monetary(
-        string='Costo promedio por hora', currency_field='currency_id', groups=GRUPO_COSTOS, readonly=True,
+        string='Costo por hora (el más alto)', currency_field='currency_id', groups=GRUPO_COSTOS, readonly=True,
         help='Costo promedio por día entre las horas por día de la compañía (8 por defecto).')
+    hora_extra_base = fields.Monetary(
+        string='Base de hora extra', currency_field='currency_id', groups=GRUPO_COSTOS, readonly=True,
+        help='(Salario + bonificación fija + bonificación incentivo) / 30 / 8 de la persona que más cuesta del '
+             'nivel. Multiplicada por el factor de la jornada (Diurna 1, Nocturna 1.5, Fin de semana 1.5, '
+             'Asueto 2) da la tarifa de la hora extra.')
     salario_promedio = fields.Monetary(
         string='Salario promedio', currency_field='currency_id', groups=GRUPO_COSTOS, readonly=True)
     bonificacion_fija_promedio = fields.Monetary(
@@ -122,3 +127,30 @@ class HrJob(models.Model):
         if 'nivel_puesto_id' in vals:
             _bloquear_si_espejo(self.env)
         return super().write(vals)
+
+
+class HrHoraExtraJornada(models.Model):
+    """Jornadas de hora extra y su factor (Diurna 1, Nocturna 1.5, Fin de semana 1.5, Asueto 2), 2026-12-14.
+    En Enterprise el factor vive en `hr.overtime.shift` (nómina); este catálogo es el espejo que Community trae
+    con la sincronización de niveles para calcular la tarifa de hora extra en el cotizador."""
+    _name = 'hr.hora.extra.jornada'
+    _description = 'Jornada de hora extra (factor)'
+    _order = 'factor, name'
+
+    name = fields.Char(string='Jornada', required=True)
+    factor = fields.Float(string='Factor', digits=(6, 2), required=True, default=1.0)
+    active = fields.Boolean(default=True)
+    enterprise_ref = fields.Char(string='Referencia en Enterprise', index=True, copy=False, readonly=True)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        _bloquear_si_espejo(self.env)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        _bloquear_si_espejo(self.env)
+        return super().write(vals)
+
+    def unlink(self):
+        _bloquear_si_espejo(self.env)
+        return super().unlink()

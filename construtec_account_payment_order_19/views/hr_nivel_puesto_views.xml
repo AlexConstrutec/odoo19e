@@ -36,11 +36,12 @@
                     <group>
                         <field name="company_id" groups="base.group_multi_company"/>
                     </group>
-                    <group string="Costo promedio vigente" groups="construtec_account_payment_order_19.group_costos_personal">
+                    <group string="Costo vigente (el más alto del nivel)" groups="construtec_account_payment_order_19.group_costos_personal">
                         <group>
                             <field name="costo_promedio" class="fw-bold"/>
                             <field name="costo_promedio_dia"/>
                             <field name="costo_promedio_hora"/>
+                            <field name="hora_extra_base"/>
                             <field name="empleados_promedio"/>
                             <field name="periodo_desde"/>
                             <field name="periodo_hasta"/>

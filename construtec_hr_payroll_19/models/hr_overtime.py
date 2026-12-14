@@ -1,3 +1,5 @@
+import re
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.safe_eval import safe_eval
@@ -36,6 +38,17 @@ class HrOvertimeShift(models.Model):
              'los campos del contrato del empleado). Cualquier empleado puede usar cualquier '
              'jornada — no hace falta configurarla antes por empleado.')
     code_python = fields.Text(string='Código Python', default=CODE_PYTHON_DEFAULT)
+    factor = fields.Float(
+        string='Factor', compute='_compute_factor', store=True, readonly=False, digits=(6, 2),
+        help='Por cuánto se multiplica la hora ordinaria en esta jornada (Diurna 1, Nocturna y Fin de semana 1.5, '
+             'Asueto 2). Se toma solo del final de la fórmula ("... * 1.5") y se puede corregir a mano. Con este '
+             'factor el cotizador de Community calcula la tarifa de hora extra de cada nivel de puesto.')
+
+    @api.depends('code_python')
+    def _compute_factor(self):
+        for jornada in self:
+            m = re.search(r'\*\s*([0-9]+(?:\.[0-9]+)?)\s*$', (jornada.code_python or '').strip())
+            jornada.factor = float(m.group(1)) if m else (jornada.factor or 1.0)
 
     def _eval_code_python(self, employee):
         self.ensure_one()

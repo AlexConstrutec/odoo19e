@@ -7,6 +7,7 @@
             <list string="Jornadas de Hora Extra">
                 <field name="name"/>
                 <field name="amount_select"/>
+                <field name="factor"/>
                 <field name="active" widget="boolean_toggle"/>
             </list>
         </field>
@@ -22,6 +23,7 @@
                         <field name="name"/>
                         <field name="active" widget="boolean_toggle"/>
                         <field name="amount_select"/>
+                        <field name="factor"/>
                     </group>
                     <group invisible="amount_select != 'code'">
                         <field name="code_python" widget="code" options="{'mode': 'python'}" nolabel="1"/>
