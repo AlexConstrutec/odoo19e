@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="construtec_region_area_view_list" model="ir.ui.view">
+        <field name="name">construtec.region.area.list</field>
+        <field name="model">construtec.region.area</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name" />
+                <field name="region_id" />
+            </list>
+        </field>
+    </record>
+
+    <record id="construtec_region_area_view_form" model="ir.ui.view">
+        <field name="name">construtec.region.area.form</field>
+        <field name="model">construtec.region.area</field>
+        <field name="arch" type="xml">
+            <form edit="is_master">
+                <field name="is_master" invisible="1" />
+                <header>
+                    <button name="action_reclassify" type="object" string="Reclasificar cuentas"
+                            class="btn-primary" invisible="not is_master" />
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="alert" invisible="is_master">
+                        Las áreas se dibujan en Enterprise; aquí se reciben con la sincronización.
+                    </div>
+                    <group>
+                        <field name="name" readonly="not is_master" />
+                        <field name="region_id" readonly="not is_master" />
+                        <field name="active" invisible="1" />
+                    </group>
+                    <field name="points" widget="construtec_geo_polygon" nolabel="1"
+                           readonly="not is_master" />
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="construtec_region_area_action" model="ir.actions.act_window">
+        <field name="name">Áreas de regiones</field>
+        <field name="res_model">construtec.region.area</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="construtec_region_reclassify_wizard_view_form" model="ir.ui.view">
+        <field name="name">construtec.region.reclassify.wizard.form</field>
+        <field name="model">construtec.region.reclassify.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="aplicado" invisible="1" />
+                <div class="alert alert-success" role="alert" invisible="not aplicado">
+                    Reclasificación aplicada. Community recibe el cambio en su próxima sincronización.
+                </div>
+                <group>
+                    <field name="total_con_coordenada" string="Cuentas con coordenada" />
+                    <field name="total_cambian" />
+                    <field name="total_sin_region" />
+                    <field name="total_sin_coordenada" />
+                </group>
+                <field name="detalle" placeholder="Ninguna cuenta cambia de región." />
+                <footer>
+                    <button name="action_apply" type="object" string="Reclasificar ahora"
+                            class="btn-primary" invisible="aplicado" />
+                    <button string="Cerrar" special="cancel" />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="construtec_region_reclassify_action" model="ir.actions.server">
+        <field name="name">Reclasificar cuentas por región</field>
+        <field name="model_id" ref="model_construtec_region_reclassify_wizard" />
+        <field name="state">code</field>
+        <field name="code">action = env['construtec.region.reclassify.wizard'].action_open()</field>
+    </record>
+
+    <menuitem id="construtec_region_area_menu" name="Áreas de regiones"
+              parent="account.menu_analytic_accounting" action="construtec_region_area_action"
+              sequence="36" groups="analytic.group_analytic_accounting" />
+    <menuitem id="construtec_region_reclassify_menu" name="Reclasificar cuentas por región"
+              parent="account.menu_analytic_accounting" action="construtec_region_reclassify_action"
+              sequence="37" groups="account.group_account_manager" />
+</odoo>

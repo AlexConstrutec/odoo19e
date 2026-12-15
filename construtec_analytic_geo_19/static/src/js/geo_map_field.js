@@ -7,7 +7,7 @@ const LEAFLET_CSS = "/construtec_analytic_geo_19/static/src/lib/leaflet/leaflet.
 const LEAFLET_JS = "/construtec_analytic_geo_19/static/src/lib/leaflet/leaflet.js";
 let leafletPromise = null;
 
-function ensureLeaflet() {
+export function ensureLeaflet() {
     if (window.L) {
         return Promise.resolve();
     }

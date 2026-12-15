@@ -8,7 +8,8 @@
             <xpath expr="//sheet" position="inside">
                 <group string="Ubicación geográfica (ruta de tickets)">
                     <group>
-                        <field name="region_id" />
+                        <field name="region_id" readonly="geo_latitude or geo_longitude"
+                               help="Se deduce del área del mapa donde cae la coordenada." />
                         <field name="geo_latitude" />
                         <field name="geo_longitude" />
                     </group>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="construtec_analytic_geo_19.GeoPolygonField">
+        <div class="o_construtec_geo_polygon w-100">
+            <div class="mb-1 d-flex flex-wrap gap-2 align-items-center">
+                <div class="btn-group btn-group-sm">
+                    <button type="button" t-attf-class="btn #{state.satelite ? 'btn-outline-secondary' : 'btn-secondary'}" t-on-click="() => this.setSatelite(false)">Calles</button>
+                    <button type="button" t-attf-class="btn #{state.satelite ? 'btn-secondary' : 'btn-outline-secondary'}" t-on-click="() => this.setSatelite(true)">Satélite</button>
+                </div>
+                <t t-if="editable">
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" t-attf-class="btn #{state.modo === 'poligono' ? 'btn-primary' : 'btn-outline-primary'}" t-on-click="() => this.setModo('poligono')">Forma libre</button>
+                        <button type="button" t-attf-class="btn #{state.modo === 'rectangulo' ? 'btn-primary' : 'btn-outline-primary'}" t-on-click="() => this.setModo('rectangulo')">Rectángulo</button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-secondary" t-on-click="undo" t-att-disabled="!state.vertices">Deshacer punto</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" t-on-click="clear" t-att-disabled="!state.vertices">Borrar área</button>
+                </t>
+                <span class="text-muted small" t-if="editable">
+                    <t t-if="state.modo === 'rectangulo'"><t t-if="state.esquina">Clic en la esquina opuesta.</t><t t-else="">Clic en una esquina para empezar el rectángulo.</t></t>
+                    <t t-else="">Clic para agregar vértices; arrastre para moverlos; clic derecho sobre uno lo borra. Los puntos se pegan a los vértices de las áreas vecinas.</t>
+                    Vértices: <t t-esc="state.vertices"/>
+                </span>
+            </div>
+            <div t-ref="map" style="height: 520px; width: 100%; border-radius: 6px;"/>
+            <div class="text-muted small mt-1">Gris: otras áreas. Puntos verdes: cuentas analíticas con coordenada.</div>
+        </div>
+    </t>
+</templates>

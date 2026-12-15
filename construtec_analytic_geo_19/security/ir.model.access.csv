@@ -2,3 +2,7 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_construtec_region_user,construtec.region.user,model_construtec_region,base.group_user,1,0,0,0
 access_construtec_region_analytic,construtec.region.analytic,model_construtec_region,analytic.group_analytic_accounting,1,1,1,1
 access_construtec_region_manager,construtec.region.manager,model_construtec_region,account.group_account_manager,1,1,1,1
+access_construtec_region_area_user,construtec.region.area.user,model_construtec_region_area,base.group_user,1,0,0,0
+access_construtec_region_area_analytic,construtec.region.area.analytic,model_construtec_region_area,analytic.group_analytic_accounting,1,1,1,1
+access_construtec_region_area_manager,construtec.region.area.manager,model_construtec_region_area,account.group_account_manager,1,1,1,1
+access_construtec_region_reclassify_wizard,construtec.region.reclassify.wizard,model_construtec_region_reclassify_wizard,account.group_account_manager,1,1,1,1

@@ -2,6 +2,7 @@
 import logging
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 from odoo.addons.construtec_account_payment_order_19.tools.enterprise_sync_api import (
     EnterpriseSyncError, _jsonrpc, authenticate)
 
@@ -38,19 +39,59 @@ class AccountAnalyticAccount(models.Model):
             rec.geo_map = False
 
     # ---------------------------------------------------------------- edición local
+    def _geo_has_point(self, vals=None):
+        """¿Tiene coordenada (la que se escribe, o la ya guardada)?"""
+        self.ensure_one()
+        vals = vals or {}
+        lat = vals.get("geo_latitude", self.geo_latitude)
+        lng = vals.get("geo_longitude", self.geo_longitude)
+        return bool(lat or lng)
+
     @api.model_create_multi
     def create(self, vals_list):
-        for vals in vals_list:
-            if any(vals.get(f) for f in GEO_FIELDS) and not self.env.context.get("construtec_geo_skip"):
-                vals.setdefault("geo_write_date", fields.Datetime.now())
-                vals.setdefault("geo_sync_state", self._geo_pending_state())
+        if not self.env.context.get("construtec_geo_skip"):
+            Area = self.env["construtec.region.area"]
+            cache = Area._geo_cache()
+            for vals in vals_list:
+                if cache and (vals.get("geo_latitude") or vals.get("geo_longitude")):
+                    # la región se deduce de la coordenada (no se elige a mano)
+                    vals["region_id"] = Area._geo_detect(
+                        vals.get("geo_latitude") or 0.0, vals.get("geo_longitude") or 0.0, cache)
+                if any(vals.get(f) for f in GEO_FIELDS):
+                    vals.setdefault("geo_write_date", fields.Datetime.now())
+                    vals.setdefault("geo_sync_state", self._geo_pending_state())
         return super().create(vals_list)
 
     def write(self, vals):
-        if any(f in vals for f in GEO_FIELDS) and not self.env.context.get("construtec_geo_skip"):
-            vals = dict(vals, geo_write_date=fields.Datetime.now(),
-                        geo_sync_state=self._geo_pending_state(), geo_sync_error=False)
-        return super().write(vals)
+        if self.env.context.get("construtec_geo_skip") or not any(f in vals for f in GEO_FIELDS):
+            return super().write(vals)
+        Area = self.env["construtec.region.area"]
+        cache = Area._geo_cache()
+        coord_changed = "geo_latitude" in vals or "geo_longitude" in vals
+        base = dict(vals, geo_write_date=fields.Datetime.now(),
+                    geo_sync_state=self._geo_pending_state(), geo_sync_error=False)
+        if not cache:
+            return super().write(base)
+        if "region_id" in vals and not self.env.context.get("construtec_geo_region_auto"):
+            for rec in self:
+                if rec._geo_has_point(vals):
+                    raise UserError(
+                        "La región de una cuenta con coordenada no se cambia a mano: se deduce del "
+                        "área del mapa donde cae el punto. Para cambiarla, mueva la coordenada o "
+                        "ajuste las áreas de las regiones.")
+        if not coord_changed:
+            return super().write(base)
+        # La coordenada cambió: cada cuenta toma la región del área donde cae.
+        res = True
+        for rec in self:
+            v = dict(base)
+            v.pop("region_id", None)
+            if rec._geo_has_point(vals):
+                v["region_id"] = Area._geo_detect(
+                    vals.get("geo_latitude", rec.geo_latitude) or 0.0,
+                    vals.get("geo_longitude", rec.geo_longitude) or 0.0, cache)
+            res = super(AccountAnalyticAccount, rec).write(v) and res
+        return res
 
     @api.model
     def _geo_pending_state(self):
@@ -73,10 +114,17 @@ class AccountAnalyticAccount(models.Model):
         """Aplica un payload recibido (sin disparar de nuevo la lógica de edición local)."""
         self.ensure_one()
         region = self.env["construtec.region"]._find_or_create_by_name(payload.get("region_name"))
+        lat = payload.get("latitude") or 0.0
+        lng = payload.get("longitude") or 0.0
+        region_id = region.id or False
+        Area = self.env["construtec.region.area"]
+        if (lat or lng) and Area._geo_areas_exist():
+            # con áreas definidas, la región siempre se deduce de la coordenada
+            region_id = Area._geo_detect(lat, lng)
         self.sudo().with_context(construtec_geo_skip=True).write({
-            "region_id": region.id or False,
-            "geo_latitude": payload.get("latitude") or 0.0,
-            "geo_longitude": payload.get("longitude") or 0.0,
+            "region_id": region_id,
+            "geo_latitude": lat,
+            "geo_longitude": lng,
             "geo_write_date": payload.get("geo_write_date") or False,
             "geo_sync_state": "ok",
             "geo_sync_error": False,
@@ -125,6 +173,11 @@ class ResCompany(models.Model):
     def _geo_sync_company(self):
         self.ensure_one()
         Account = self.env["account.analytic.account"].sudo()
+        # 0) jalar las áreas de las regiones (Enterprise las dibuja; aquí solo se reciben)
+        try:
+            self._geo_pull_areas()
+        except EnterpriseSyncError as exc:
+            _logger.warning("No se pudieron jalar las áreas de regiones (¿Enterprise sin actualizar?): %s", exc)
         # 1) empujar
         for acc in Account.search([("geo_sync_state", "in", ("pending", "error")),
                                    ("enterprise_analytic_ref", "!=", False)]):
@@ -155,3 +208,34 @@ class ResCompany(models.Model):
                     "region_name": rem["region_id"] and rem["region_id"][1] or False,
                     "latitude": rem["geo_latitude"], "longitude": rem["geo_longitude"],
                     "geo_write_date": rem["geo_write_date"]})
+
+    def _geo_pull_areas(self):
+        """Réplica local de las áreas de Enterprise: crea/actualiza por nombre y quita las que ya
+        no existen allá. Si algo cambió, reclasifica las cuentas locales con coordenada."""
+        self.ensure_one()
+        Area = self.env["construtec.region.area"].sudo().with_context(
+            construtec_geo_skip=True, active_test=False)
+        remotas = self.env["account.analytic.account"]._geo_rpc(
+            self, "construtec.region.area", "search_read", [[("active", "in", (True, False))]],
+            {"fields": ["name", "region_id", "points", "active"], "context": {"active_test": False}})
+        changed = False
+        vistos = set()
+        for rem in remotas:
+            vistos.add(rem["name"])
+            region = self.env["construtec.region"]._find_or_create_by_name(
+                rem["region_id"] and rem["region_id"][1])
+            vals = {"name": rem["name"], "region_id": region.id, "points": rem["points"] or False,
+                    "active": rem["active"]}
+            local = Area.search([("name", "=", rem["name"])], limit=1)
+            if not local:
+                Area.create(vals)
+                changed = True
+            elif any((local[k].id if k == "region_id" else local[k]) != v for k, v in vals.items()):
+                local.write(vals)
+                changed = True
+        sobran = Area.search([("name", "not in", list(vistos))])
+        if sobran:
+            sobran.unlink()
+            changed = True
+        if changed:
+            self.env["construtec.region.reclassify.wizard"]._reclassify(sync_now=False)

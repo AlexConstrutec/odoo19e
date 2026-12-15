@@ -7,14 +7,36 @@
             <list editable="bottom">
                 <field name="name" />
                 <field name="code" />
+                <field name="area_count" string="Áreas" />
                 <field name="analytic_account_count" string="Ubicaciones" />
             </list>
+        </field>
+    </record>
+    <record id="construtec_region_view_form" model="ir.ui.view">
+        <field name="name">construtec.region.form</field>
+        <field name="model">construtec.region</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_areas" type="object" class="oe_stat_button"
+                                icon="fa-map-o">
+                            <field name="area_count" widget="statinfo" string="Áreas" />
+                        </button>
+                    </div>
+                    <group>
+                        <field name="name" />
+                        <field name="code" />
+                        <field name="active" invisible="1" />
+                    </group>
+                </sheet>
+            </form>
         </field>
     </record>
     <record id="construtec_region_action" model="ir.actions.act_window">
         <field name="name">Regiones</field>
         <field name="res_model">construtec.region</field>
-        <field name="view_mode">list</field>
+        <field name="view_mode">list,form</field>
     </record>
     <menuitem id="construtec_region_menu" name="Regiones" parent="account.menu_analytic_accounting"
               action="construtec_region_action" sequence="35"

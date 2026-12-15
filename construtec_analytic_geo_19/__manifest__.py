@@ -3,7 +3,7 @@
     "name": "Construtec - Ubicación geográfica de Cuentas Analíticas",
     "summary": "Región y coordenada exacta (con mapa) en la cuenta analítica, sincronizadas "
                "entre Community y Enterprise en ambos sentidos.",
-    "version": "19.0.1.3.0",
+    "version": "19.0.1.5.0",
     "category": "Accounting/Accounting",
     "author": "Alex Martinez",
     "license": "AGPL-3",
@@ -13,6 +13,7 @@
     "data": [
         "security/ir.model.access.csv",
         "views/construtec_region_views.xml",
+        "views/construtec_region_area_views.xml",
         "views/account_analytic_account_views.xml",
         "data/geo_sync_cron.xml",
     ],
@@ -20,6 +21,8 @@
         "web.assets_backend": [
             "construtec_analytic_geo_19/static/src/js/geo_map_field.js",
             "construtec_analytic_geo_19/static/src/xml/geo_map_field.xml",
+            "construtec_analytic_geo_19/static/src/js/geo_polygon_field.js",
+            "construtec_analytic_geo_19/static/src/xml/geo_polygon_field.xml",
         ],
     },
     "installable": True,
