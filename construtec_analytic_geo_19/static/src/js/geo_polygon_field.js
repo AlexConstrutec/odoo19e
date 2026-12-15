@@ -25,13 +25,22 @@ export class GeoPolygonField extends Component {
         this.orm = useService("orm");
         this.mapRef = useRef("map");
         this.map = null;
-        this.state = useState({ satelite: false, modo: "poligono", esquina: false, vertices: 0 });
+        this.state = useState({ satelite: false, modo: "poligono", esquina: false, vertices: 0, full: false });
+        this.onKeydown = (ev) => {
+            if (ev.key === "Escape" && this.state.full) {
+                this.toggleFull();
+            }
+        };
         this.pts = [];
         this.otrosVertices = [];
         this.markers = [];
         onWillStart(() => ensureLeaflet());
-        onMounted(() => this.initMap());
+        onMounted(() => {
+            this.initMap();
+            document.addEventListener("keydown", this.onKeydown);
+        });
         onWillUnmount(() => {
+            document.removeEventListener("keydown", this.onKeydown);
             if (this.map) {
                 this.map.remove();
                 this.map = null;
@@ -212,6 +221,12 @@ export class GeoPolygonField extends Component {
         this.state.esquina = false;
         this.pts = [];
         this.commit();
+    }
+
+    toggleFull() {
+        this.state.full = !this.state.full;
+        // el contenedor cambia de tamaño: Leaflet necesita recalcularlo
+        setTimeout(() => this.map && this.map.invalidateSize(), 50);
     }
 
     setModo(modo) {

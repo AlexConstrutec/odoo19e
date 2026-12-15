@@ -29,3 +29,7 @@ El cron `ir_cron_analytic_geo_sync` ahora llama a `construtec.sync.task._cron_ru
 - «Reclasificar cuentas por región» (wizard solo Enterprise): vista previa (cuántas cambian, cuántas quedan sin región, cuántas sin coordenada, detalle) y «Reclasificar ahora»; marca `geo_write_date` para que Community adopte el cambio al jalar.
 - Probado en `cotizador_video_demo` (shell + navegador, rol cambiado temporalmente a procesador y devuelto): traslape rechazado, borde compartido OK, detección, movimiento de coordenada, bloqueo manual, reclasificación, jale simulado de áreas; el rectángulo se dibuja y se guarda desde el navegador. **No probado**: arrastre/snap de vértices en la UI, sincronización real Community↔Enterprise, miles de cuentas.
 - Despliegue: actualizar primero Enterprise (para que exista `construtec.region.area`), dibujar las áreas, reclasificar; luego Community.
+
+## Pantalla completa en los mapas (2026-12-15, 19.0.1.5.1)
+- Los widgets `construtec_geo_polygon` y `construtec_geo_map` tienen botón «Pantalla completa» / «Salir de pantalla completa» (también sale con Esc). Se hace con un contenedor `position:fixed`; el tamaño va en un `div` **envoltorio**: poner `t-att-style` sobre el propio div del mapa hace que Owl borre el `position:relative` que Leaflet le pone y el mapa tapa la barra de botones.
+- Probado en el navegador (área nueva en `cotizador_video_demo`): entra, ocupa toda la ventana con la barra visible, sale con Esc y vuelve a 520 px. El mapa de punto (cuenta/vehículo) lleva el mismo cambio pero no lo abrí en el navegador.

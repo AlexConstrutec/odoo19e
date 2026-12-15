@@ -42,10 +42,19 @@ export class GeoMapField extends Component {
         this.mapRef = useRef("map");
         this.map = null;
         this.marker = null;
-        this.state = useState({ satelite: false });
+        this.state = useState({ satelite: false, full: false });
+        this.onKeydown = (ev) => {
+            if (ev.key === "Escape" && this.state.full) {
+                this.toggleFull();
+            }
+        };
         onWillStart(() => ensureLeaflet());
-        onMounted(() => this.initMap());
+        onMounted(() => {
+            this.initMap();
+            document.addEventListener("keydown", this.onKeydown);
+        });
         onWillUnmount(() => {
+            document.removeEventListener("keydown", this.onKeydown);
             if (this.map) {
                 this.map.remove();
                 this.map = null;
@@ -131,6 +140,11 @@ export class GeoMapField extends Component {
             [this.latField]: Number(lat.toFixed(7)),
             [this.lngField]: Number(lng.toFixed(7)),
         });
+    }
+
+    toggleFull() {
+        this.state.full = !this.state.full;
+        setTimeout(() => this.map && this.map.invalidateSize(), 50);
     }
 
     setSatelite(on) {
