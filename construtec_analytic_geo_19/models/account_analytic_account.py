@@ -1,5 +1,6 @@
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 import logging
+import unicodedata
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
@@ -10,6 +11,14 @@ from odoo.addons.construtec_account_payment_order_19.tools.enterprise_sync_api i
 _logger = logging.getLogger(__name__)
 
 GEO_FIELDS = ("region_id", "geo_latitude", "geo_longitude")
+# La ubicación geográfica (coordenada, región, mapa) solo aplica a las cuentas de este plan.
+GEO_PLAN_NAME = "ubicacion cliente"
+
+
+def _norm(texto):
+    """Minúsculas y sin tildes, para reconocer el plan aunque se escriba «Ubicación Cliente»."""
+    texto = unicodedata.normalize("NFD", texto or "")
+    return "".join(c for c in texto if unicodedata.category(c) != "Mn").strip().lower()
 
 
 class AccountAnalyticAccount(models.Model):
@@ -35,11 +44,30 @@ class AccountAnalyticAccount(models.Model):
         string="Estado de ubicación", default="ok", readonly=True, copy=False)
     geo_sync_error = fields.Char(string="Error de sincronización", readonly=True, copy=False)
 
+    geo_applies = fields.Boolean(
+        string="Usa ubicación geográfica", compute="_compute_geo_applies",
+        help="Solo las cuentas del plan «UBICACION CLIENTE» llevan coordenada, región y mapa.")
+
+    @api.depends("plan_id", "plan_id.name")
+    def _compute_geo_applies(self):
+        for rec in self:
+            rec.geo_applies = _norm(rec.plan_id.name) == GEO_PLAN_NAME
+
+    @api.model
+    def _geo_plan_ids(self):
+        """Ids de los planes de ubicación de cliente (normalmente uno)."""
+        planes = self.env["account.analytic.plan"].sudo().search([])
+        return planes.filtered(lambda p: _norm(p.name) == GEO_PLAN_NAME).ids
+
     def geo_maps_links(self):
         """Enlaces para abrir la ubicación en Google Maps / Waze / la app de mapas del teléfono
-        (los usan los portales y el botón «Abrir en mapas»). {} si la cuenta no tiene coordenada."""
+        (los usan los portales y el botón «Abrir en mapas»). Solo cuentas del plan «UBICACION CLIENTE»; sin coordenada busca por el nombre."""
         self.ensure_one()
-        return maps_links(self.geo_latitude, self.geo_longitude, self.name)
+        if not self.sudo().geo_applies:
+            return {}
+        # Sin coordenada se busca por nombre + código (así el botón no desaparece mientras nadie fije el pin).
+        texto = " ".join(x for x in (self.name, self.code) if x)
+        return maps_links(self.geo_latitude, self.geo_longitude, self.name, query=texto)
 
     def _compute_geo_map(self):
         for rec in self:

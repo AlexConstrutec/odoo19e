@@ -216,8 +216,9 @@ class ConstrutecRegionArea(models.Model):
         """Para el mapa: las demás áreas (gris) y los puntos de las cuentas con coordenada."""
         areas = self.sudo().search_read(
             [("id", "!=", exclude_id or 0), ("active", "=", True)], ["name", "region_id", "points"])
-        accounts = self.env["account.analytic.account"].sudo().search_read(
-            [("geo_latitude", "!=", 0), ("geo_longitude", "!=", 0)],
+        Account = self.env["account.analytic.account"].sudo()
+        accounts = Account.search_read(
+            [("geo_latitude", "!=", 0), ("geo_longitude", "!=", 0), ("plan_id", "in", Account._geo_plan_ids())],
             ["name", "geo_latitude", "geo_longitude", "region_id"], limit=5000)
         return {"areas": areas, "accounts": accounts}
 

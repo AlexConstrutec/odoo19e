@@ -6,7 +6,8 @@
         <field name="inherit_id" ref="analytic.view_account_analytic_account_form" />
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="inside">
-                <group string="Ubicación geográfica (ruta de tickets)">
+                <field name="geo_applies" invisible="1" />
+                <group string="Ubicación geográfica (ruta de tickets)" invisible="not geo_applies">
                     <group>
                         <field name="region_id" readonly="geo_latitude or geo_longitude"
                                help="Se deduce del área del mapa donde cae la coordenada." />

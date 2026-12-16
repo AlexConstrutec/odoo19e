@@ -8,6 +8,9 @@
                 <i class="fa fa-map-marker me-1"/>Abrir en mapas
             </button>
             <ul class="dropdown-menu">
+                <li t-if="maps.get('aprox')">
+                    <span class="dropdown-item-text small text-muted">Sin coordenada exacta: se busca por el nombre del sitio.</span>
+                </li>
                 <li class="o_maps_android d-none">
                     <a class="dropdown-item" t-att-href="maps['geo']">Mi app de mapas</a>
                 </li>

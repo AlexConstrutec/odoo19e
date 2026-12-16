@@ -30,7 +30,9 @@ class ConstrutecRegionReclassifyWizard(models.TransientModel):
         """[(cuenta, region_actual_id, region_nueva_id)] solo de cuentas con coordenada."""
         Area = self.env["construtec.region.area"]
         cache = Area._geo_cache()
-        accounts = self.env["account.analytic.account"].sudo().with_context(active_test=False).search([])
+        Account = self.env["account.analytic.account"].sudo().with_context(active_test=False)
+        # Solo las cuentas del plan «UBICACION CLIENTE» llevan región por coordenada.
+        accounts = Account.search([("plan_id", "in", Account._geo_plan_ids())])
         plan = []
         for acc in accounts:
             if not (acc.geo_latitude or acc.geo_longitude):
