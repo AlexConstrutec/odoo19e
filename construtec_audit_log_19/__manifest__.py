@@ -1,6 +1,6 @@
 {
     'name': 'Construtec Audit Log',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.1',
     'category': 'Tools',
     'summary': 'Bitácora de auditoría configurable (creación/modificación/eliminación) con '
                'retención automática, compatible con Community y Enterprise',

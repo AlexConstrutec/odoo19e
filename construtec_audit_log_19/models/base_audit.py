@@ -68,7 +68,12 @@ class Base(models.AbstractModel):
         return result
 
     def _construtec_audit_snapshot(self, fields_to_check):
-        return {fname: self[fname] for fname in fields_to_check}
+        # Se lee como superusuario (2026-12-16): quien edita puede no tener permiso de leer
+        # ciertos campos (p. ej. los de costos con `groups=`); con su propio usuario la lectura
+        # lanzaba AccessError, se capturaba y la operacion quedaba SIN registrar (vimos tickets
+        # borrados sin rastro). La auditoria debe verlo todo; `user_id` sigue siendo quien actuo.
+        rec = self.sudo()
+        return {fname: rec[fname] for fname in fields_to_check}
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -90,7 +95,7 @@ class Base(models.AbstractModel):
             lines = []
             if fields_to_check:
                 for fname in fields_to_check:
-                    value = record[fname]
+                    value = record.sudo()[fname]
                     if not value and value != 0:
                         continue
                     lines.append((0, 0, {
@@ -102,7 +107,7 @@ class Base(models.AbstractModel):
                 'rule_id': rule['rule_id'],
                 'res_model': self._name,
                 'res_id': record.id,
-                'res_name': record.display_name,
+                'res_name': record.sudo().display_name,
                 'method': 'create',
                 'user_id': self.env.uid,
                 'line_ids': lines,
@@ -139,7 +144,7 @@ class Base(models.AbstractModel):
                 continue
             lines = []
             for fname in fields_to_check:
-                after_value = record[fname]
+                after_value = record.sudo()[fname]
                 if before[fname] == after_value:
                     continue
                 lines.append((0, 0, {
@@ -158,7 +163,7 @@ class Base(models.AbstractModel):
                 'rule_id': rule['rule_id'],
                 'res_model': self._name,
                 'res_id': record.id,
-                'res_name': record.display_name,
+                'res_name': record.sudo().display_name,
                 'method': 'write',
                 'user_id': self.env.uid,
                 'line_ids': lines,
@@ -174,7 +179,7 @@ class Base(models.AbstractModel):
             for record in self:
                 try:
                     snapshots[record.id] = {
-                        'name': record.display_name,
+                        'name': record.sudo().display_name,
                         'values': record._construtec_audit_snapshot(fields_to_check),
                     }
                 except Exception:
