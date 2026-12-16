@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <!-- Botón reutilizable para los portales: <t t-call="construtec_analytic_geo_19.open_in_maps"><t t-set="maps" t-value="cuenta.sudo().geo_maps_links()"/></t> -->
+    <template id="open_in_maps" name="Abrir en mapas (portal)">
+        <div t-if="maps" class="dropdown d-inline-block o_construtec_open_maps">
+            <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle"
+                    data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="fa fa-map-marker me-1"/>Abrir en mapas
+            </button>
+            <ul class="dropdown-menu">
+                <li class="o_maps_android d-none">
+                    <a class="dropdown-item" t-att-href="maps['geo']">Mi app de mapas</a>
+                </li>
+                <li>
+                    <a class="dropdown-item" target="_blank" rel="noopener" t-att-href="maps['google']">Google Maps</a>
+                </li>
+                <li>
+                    <a class="dropdown-item" target="_blank" rel="noopener" t-att-href="maps['waze']">Waze</a>
+                </li>
+                <li class="o_maps_ios d-none">
+                    <a class="dropdown-item" t-att-href="maps['apple']">Apple Maps</a>
+                </li>
+            </ul>
+        </div>
+    </template>
+</odoo>

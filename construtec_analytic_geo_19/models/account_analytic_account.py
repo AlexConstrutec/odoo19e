@@ -3,6 +3,7 @@ import logging
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.addons.construtec_analytic_geo_19.tools.maps import maps_links
 from odoo.addons.construtec_account_payment_order_19.tools.enterprise_sync_api import (
     EnterpriseSyncError, _jsonrpc, authenticate)
 
@@ -33,6 +34,12 @@ class AccountAnalyticAccount(models.Model):
         [("ok", "Sincronizada"), ("pending", "Pendiente de enviar"), ("error", "Error al enviar")],
         string="Estado de ubicación", default="ok", readonly=True, copy=False)
     geo_sync_error = fields.Char(string="Error de sincronización", readonly=True, copy=False)
+
+    def geo_maps_links(self):
+        """Enlaces para abrir la ubicación en Google Maps / Waze / la app de mapas del teléfono
+        (los usan los portales y el botón «Abrir en mapas»). {} si la cuenta no tiene coordenada."""
+        self.ensure_one()
+        return maps_links(self.geo_latitude, self.geo_longitude, self.name)
 
     def _compute_geo_map(self):
         for rec in self:

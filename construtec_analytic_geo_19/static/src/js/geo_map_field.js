@@ -1,6 +1,9 @@
 /** @odoo-module **/
 import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
+import { isAndroid, isIOS, mapsLinks, openLink } from "./maps_links";
 import { Component, onMounted, onWillStart, onWillUnmount, useEffect, useRef, useState } from "@odoo/owl";
 
 const LEAFLET_CSS = "/construtec_analytic_geo_19/static/src/lib/leaflet/leaflet.css";
@@ -32,6 +35,7 @@ const DEFAULT_CENTER = [15.4, -90.4];
 
 export class GeoMapField extends Component {
     static template = "construtec_analytic_geo_19.GeoMapField";
+    static components = { Dropdown, DropdownItem };
     static props = {
         ...standardFieldProps,
         latField: { type: String, optional: true },
@@ -160,6 +164,20 @@ export class GeoMapField extends Component {
             this.map.removeLayer(satelite);
             calles.addTo(this.map);
         }
+    }
+
+    get esAndroid() {
+        return isAndroid();
+    }
+
+    get esIOS() {
+        return isIOS();
+    }
+
+    // «Abrir en mapas»: Google Maps, Waze y, en el teléfono, la app de mapas del usuario.
+    openMaps(kind) {
+        const label = this.props.record.data.display_name || this.props.record.data.name || "";
+        openLink(mapsLinks(this.lat, this.lng, label)[kind]);
     }
 
     openStreetView() {
