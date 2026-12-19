@@ -471,7 +471,8 @@
                         </page>
                     </notebook>
                     <group>
-                        <field name="observaciones"/>
+                        <field name="observaciones" required="state == 'borrador'"
+                               placeholder="Por favor especifique brevemente para qué fin se utilizará esta requisición. Ej.: compra de tubería PVC para reparar la fuga del baño de la agencia Xela Las Américas."/>
                     </group>
                 </sheet>
                 <chatter/>

@@ -488,7 +488,11 @@ class AccountPaymentOrder(models.Model):
     banco = fields.Char(string='Banco', readonly=True)
     periodo_del = fields.Date(string='Del')
     periodo_al = fields.Date(string='Al')
-    observaciones = fields.Text(string='Observaciones / Instrucciones')
+    # Obligatoria solo en la vista (borrador) y al enviar (action_submit), no a nivel de campo:
+    # la sincronización y las requisiciones anteriores pueden venir sin texto.
+    observaciones = fields.Text(
+        string='Observaciones / Instrucciones',
+        help='Por favor especifique brevemente para qué fin se utilizará esta requisición.')
     viaticos_line_ids = fields.One2many(
         'account.payment.order.viatico.line', 'order_id', string='Líneas de Viáticos')
     depositar_directo_tecnicos = fields.Boolean(
@@ -1576,6 +1580,10 @@ class AccountPaymentOrder(models.Model):
                     'Agregue al menos una línea de materiales antes de enviar la orden.'))
             if rec.tipo == 'anticipo_viaticos' and not (rec.periodo_del and rec.periodo_al):
                 raise UserError(self.env._('Complete el período antes de enviar la orden.'))
+            if not (rec.observaciones or '').strip():
+                raise UserError(self.env._(
+                    'Complete las Observaciones antes de enviar la requisición: especifique '
+                    'brevemente para qué fin se utilizará.'))
 
             if rec.tipo == 'anticipo_viaticos' and rec.depositar_directo_tecnicos:
                 # El depósito va a la cuenta de CADA técnico, no a la del jefe que captura -
