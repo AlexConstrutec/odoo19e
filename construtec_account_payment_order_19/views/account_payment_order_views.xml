@@ -329,7 +329,7 @@
                              liquidarlo en Enterprise. Va justo después de la pestaña Viáticos (pedido del
                              usuario). Solo Community (es_procesador oculta la pestaña). -->
                         <page string="Facturas de Gastos" name="facturas_gastos"
-                              invisible="tipo not in ('anticipo_viaticos', 'anticipo_materiales') or es_procesador or state not in ('borrador', 'enviado', 'aprobado', 'aplicado', 'liquidado')">
+                              invisible="tipo not in ('anticipo_viaticos', 'anticipo_materiales') or es_procesador or state not in ('borrador', 'enviado', 'en_compras', 'aprobado', 'aplicado', 'liquidado')">
                             <p class="text-muted">
                                 Agrega aquí las facturas (Documentos SAT) de lo que se compró o gastó con este
                                 anticipo: sirven para liquidarlo. Puedes hacerlo desde que creas la requisición (viajan junto con
@@ -369,7 +369,7 @@
                                        string="Ver Requisición en Enterprise" invisible="not enterprise_url"/>
                             </div>
                             <field name="gasto_mirror_ids" widget="many2many" nolabel="1"
-                                   readonly="state not in ('borrador', 'enviado', 'aprobado', 'aplicado')"
+                                   readonly="state not in ('borrador', 'enviado', 'en_compras', 'aprobado', 'aplicado')"
                                    domain="[('disponible_pago', '=', True), ('linked_order_name', '=', False)]">
                                 <list default_order="fecha_certificacion desc">
                                     <field name="partner_name" string="Proveedor"/>
