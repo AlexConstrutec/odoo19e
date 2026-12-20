@@ -28,10 +28,10 @@
                             </div>
                         </div>
 
-                        <h3 t-if="o.factura_ids">Facturas</h3>
+                        <h3 t-if="o.factura_todas_ids">Facturas</h3>
                         <t t-set="total_factura" t-value="0"/>
 
-                        <table class="table table-sm" t-if="o.factura_ids">
+                        <table class="table table-sm" t-if="o.factura_todas_ids">
                             <thead>
                                 <tr>
                                     <th><strong>No. Interno</strong></th>
@@ -41,7 +41,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr t-foreach="o.factura_ids" t-as="f">
+                                <tr t-foreach="o.factura_todas_ids" t-as="f">
                                     <t t-set="total_factura" t-value="total_factura + f.amount_total"/>
                                     <td><span t-field="f.name"/></td>
                                     <td><span t-field="f.ref"/></td>
@@ -94,7 +94,7 @@
                             </tbody>
                         </table>
 
-                        <table class="table table-sm" t-if="o.factura_ids">
+                        <table class="table table-sm" t-if="o.factura_todas_ids">
                             <tbody>
                                 <tr>
                                     <td>Diferencia</td>

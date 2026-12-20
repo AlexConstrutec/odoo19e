@@ -27,7 +27,15 @@ class AccountPaymentOrder(models.Model):
              'move_id todavía). Puramente informativo - el candado real de cada uno vive donde '
              'corresponda según su estado, ver _resolve_sat_document_ids().')
 
-    @api.depends('factura_ids.sat_document_id')
+    sat_document_compartido_ids = fields.Many2many(
+        'construtec.sat.document', 'account_payment_order_sat_doc_compartido_rel', 'order_id',
+        'document_id', string='Documentos SAT Compartidos', copy=False,
+        help='Documentos SAT que ya tiene otra requisición viva y que esta también usa (una factura '
+             'puede estar en varias requisiciones mientras tenga saldo pendiente). Si el documento '
+             'sigue Pendiente, al convertirse a factura esta requisición la recibe como compartida.')
+
+    @api.depends('factura_ids.sat_document_id', 'factura_compartida_ids.sat_document_id',
+                 'sat_document_compartido_ids')
     def _compute_sat_document_ids(self):
         """No-stored, recalculado en cada lectura (mismo criterio ya usado en este módulo para
         `diferencia_conciliacion`/`viaticos_sin_liquidar_count`) - un Documento SAT todavía
@@ -45,7 +53,7 @@ class AccountPaymentOrder(models.Model):
             return self.env['construtec.sat.document']
         pendientes = self.env['construtec.sat.document'].search([
             ('payment_order_id', '=', self.id), ('state', '=', 'pendiente')])
-        return self.factura_ids.sat_document_id | pendientes
+        return (self.factura_todas_ids.sat_document_id | pendientes | self.sat_document_compartido_ids)
 
     def _inverse_sat_document_ids(self):
         """Requisición de Materiales (2026-10-19): el Contador agrega en Enterprise, desde la
@@ -65,7 +73,12 @@ class AccountPaymentOrder(models.Model):
             if agregados:
                 rec.sudo()._resolve_sat_document_ids(agregados.ids)
             for documento in quitados:
-                if documento.state == 'pendiente' and documento.payment_order_id == rec:
+                if documento in rec.sat_document_compartido_ids or (
+                        documento.move_id and documento.move_id in rec.factura_compartida_ids):
+                    rec.sat_document_compartido_ids = [(3, documento.id)]
+                    if documento.move_id:
+                        rec.factura_compartida_ids = [(3, documento.move_id.id)]
+                elif documento.state == 'pendiente' and documento.payment_order_id == rec:
                     documento.payment_order_id = False
                 elif documento.move_id.payment_order_id == rec:
                     documento.move_id.payment_order_id = False
@@ -98,12 +111,25 @@ class AccountPaymentOrder(models.Model):
         error de sincronización (`sync_state='error'`, ver `_sync_to_enterprise()`)."""
         self.ensure_one()
         documentos = self.env['construtec.sat.document'].browse(sat_document_ids).exists()
-        convertidos = documentos.filtered(lambda d: d.state == 'convertido_factura')
-        pendientes = documentos.filtered(lambda d: d.state == 'pendiente')
-        if convertidos:
-            convertidos.move_id.write({'payment_order_id': self.id})
-        if pendientes:
-            pendientes.write({'payment_order_id': self.id})
+        vivas = ('rechazado', 'cancelado')
+        for documento in documentos:
+            if documento.state == 'convertido_factura':
+                move = documento.move_id
+                duena = move.payment_order_id
+                if duena and duena != self and duena.state not in vivas:
+                    # Ya la tiene otra requisición viva: se COMPARTE mientras tenga saldo pendiente.
+                    if move.payment_state == 'paid' or move.amount_residual <= 0:
+                        raise UserError(self.env._(
+                            'La factura %s ya está completamente pagada.', move.name))
+                    self.factura_compartida_ids = [(4, move.id)]
+                elif duena != self:
+                    move.write({'payment_order_id': self.id})
+            else:
+                duena = documento.payment_order_id
+                if duena and duena != self and duena.state not in vivas:
+                    self.sat_document_compartido_ids = [(4, documento.id)]
+                elif duena != self:
+                    documento.write({'payment_order_id': self.id})
 
     def action_approve(self):
         """Al Aprobar una Solicitud de Pago Directo, el Contador convierte a factura real
@@ -119,6 +145,8 @@ class AccountPaymentOrder(models.Model):
         for rec in self.filtered(lambda r: r.tipo == 'pago_directo'):
             pendientes = self.env['construtec.sat.document'].search([
                 ('payment_order_id', '=', rec.id), ('state', '=', 'pendiente')])
+            # Los que solo comparte (de otra requisición) también se convierten al aprobar.
+            pendientes |= rec.sat_document_compartido_ids.filtered(lambda d: d.state == 'pendiente')
             for documento in pendientes:
                 documento.action_convertir_a_factura()
         return res

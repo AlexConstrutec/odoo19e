@@ -7,9 +7,9 @@ class AccountPartialReconcile(models.Model):
     def _ordenes_pago_directo(self):
         """Requisiciones de Pago Directo cuyas facturas participan en estas conciliaciones."""
         moves = (self.debit_move_id | self.credit_move_id).move_id
-        return moves.filtered(
-            lambda m: m.move_type in ('in_invoice', 'in_refund')
-            and m.payment_order_id.tipo == 'pago_directo').payment_order_id
+        facturas = moves.filtered(lambda m: m.move_type in ('in_invoice', 'in_refund'))
+        return facturas.mapped('payment_order_compartida_ids').filtered(
+            lambda o: o.tipo == 'pago_directo')
 
     @api.model_create_multi
     def create(self, vals_list):

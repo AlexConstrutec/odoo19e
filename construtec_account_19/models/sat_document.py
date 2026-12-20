@@ -235,6 +235,10 @@ class ConstructecSatDocument(models.Model):
              '(state=convertido_factura), el candado real pasa a account.move.payment_order_id '
              '(construtec_account_payment_order_19) y este campo deja de tener efecto - ver '
              'write() más abajo y account_payment_order_sat_document.py.')
+    payment_order_compartido_ids = fields.Many2many(
+        'account.payment.order', 'account_payment_order_sat_doc_compartido_rel', 'document_id',
+        'order_id', string='Requisiciones que lo Comparten', copy=False,
+        help='Requisiciones vivas que usan este documento sin ser su dueña (payment_order_id).')
     payment_order_ids = fields.Many2many(
         'account.payment.order', string='Historial de Requisiciones de Pago', copy=False,
         help='Todas las Requisiciones de Pago que alguna vez reclamaron este documento mientras seguía '
@@ -856,6 +860,11 @@ class ConstructecSatDocument(models.Model):
                 move_vals['debit_origin_id'] = documento_referencia.move_id.id
 
         move = self.env['account.move'].create(move_vals)
+        # Requisiciones que compartían este documento mientras estaba Pendiente: ahora ven la factura.
+        for orden in self.payment_order_compartido_ids.filtered(
+                lambda o: o.state not in ('rechazado', 'cancelado')):
+            if orden != move.payment_order_id:
+                orden.factura_compartida_ids = [(4, move.id)]
 
         if (es_nota_credito or es_nota_debito) and not (documento_referencia and documento_referencia.move_id):
             move.message_post(body=self.env._(

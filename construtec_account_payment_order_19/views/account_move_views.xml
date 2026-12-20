@@ -11,9 +11,25 @@
                        invisible="move_type not in ('in_invoice', 'in_refund')">
                     <field name="payment_order_id" string="Requisición de Pago"
                            options="{'no_create': True}"/>
+                    <field name="payment_order_compartida_ids" string="Requisiciones que usan esta factura"
+                           widget="many2many_tags" readonly="1" invisible="not payment_order_compartida_ids"/>
                     <field name="payment_order_ids" string="Historial de Requisiciones"
                            widget="many2many_tags" readonly="1"/>
                 </group>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_account_payment_register_form_payment_order" model="ir.ui.view">
+        <field name="name">account.payment.register.form.payment.order</field>
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="account.view_account_payment_register_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='communication']" position="after">
+                <field name="payment_order_opcion_ids" invisible="1"/>
+                <field name="payment_order_requerida" invisible="1"/>
+                <field name="payment_order_id" options="{'no_create': True, 'no_open': True}"
+                       invisible="not payment_order_opcion_ids"
+                       required="payment_order_requerida"/>
             </xpath>
         </field>
     </record>

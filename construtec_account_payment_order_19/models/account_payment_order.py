@@ -182,22 +182,77 @@ class AccountPaymentOrder(models.Model):
              'justificar. Negativo: se facturó de más, falta pagar. Solo se calcula si ya hay '
              'facturas; sin facturas es 0 porque el costo son los pagos.')
 
-    @api.depends('factura_ids.amount_untaxed_signed', 'factura_ids.state')
+    @api.depends('factura_ids', 'factura_compartida_ids')
+    def _compute_factura_todas_ids(self):
+        for rec in self:
+            rec.factura_todas_ids = rec.factura_ids | rec.factura_compartida_ids
+
+    def _inverse_factura_todas_ids(self):
+        """Una sola lista para el usuario: agregar una factura libre la reclama; si ya está en otra
+        requisición viva (y tiene saldo) queda compartida. Quitarla de la lista hace lo inverso."""
+        vivas = ('rechazado', 'cancelado')
+        for rec in self:
+            nuevas = rec.factura_todas_ids
+            actuales = rec.factura_ids | rec.factura_compartida_ids
+            for move in nuevas - actuales:
+                if move.payment_state == 'paid':
+                    raise UserError(self.env._('La factura %s ya está completamente pagada.', move.name))
+                duena = move.sudo().payment_order_id
+                if duena and duena != rec and duena.state not in vivas:
+                    rec.factura_compartida_ids = [(4, move.id)]
+                else:
+                    move.write({'payment_order_id': rec.id})
+            for move in actuales - nuevas:
+                if move in rec.factura_compartida_ids:
+                    rec.factura_compartida_ids = [(3, move.id)]
+                else:
+                    siguiente = self.sudo().search([
+                        ('factura_compartida_ids', 'in', move.id), ('state', 'not in', vivas)],
+                        limit=1, order='id')
+                    move.write({'payment_order_id': False})
+                    if siguiente:
+                        siguiente.factura_compartida_ids = [(3, move.id)]
+                        move.write({'payment_order_id': siguiente.id})
+
+    def _ordenes_vivas_de_factura(self, move):
+        """Requisiciones vivas (no rechazadas ni canceladas) que usan la factura, propias o compartidas."""
+        ordenes = self.sudo().search([
+            ('state', 'not in', ('rechazado', 'cancelado')),
+            '|', ('factura_ids', 'in', move.id), ('factura_compartida_ids', 'in', move.id)])
+        # Una requisición ya liquidada contra la factura (y liberada por quedar saldo) sigue contando.
+        return ordenes | move.sudo().payment_order_ids.filtered(lambda o: o.state == 'liquidado')
+
+    def _fraccion_factura(self, move):
+        """Parte de la factura que le toca a esta requisición: 1 si no se comparte; si se comparte, en
+        proporción a su monto (el depósito) frente al de las demás requisiciones que la usan. Evita
+        contar dos veces la misma factura en el costo de los tickets."""
+        self.ensure_one()
+        ordenes = self._ordenes_vivas_de_factura(move)
+        if len(ordenes) <= 1 or self not in ordenes:
+            return 1.0
+        total = sum(ordenes.mapped('monto'))
+        return (self.monto / total) if total else 1.0 / len(ordenes)
+
+    @api.depends('factura_ids.amount_untaxed_signed', 'factura_ids.state',
+                 'factura_compartida_ids.amount_untaxed_signed', 'factura_compartida_ids.state')
     def _compute_costo_facturas(self):
         for rec in self:
             if rec.company_id.payment_order_role == 'procesador':
                 # sudo: quien edita la requisición no necesariamente puede leer facturas.
                 rec.costo_facturas = sum(
-                    -m.amount_untaxed_signed for m in rec.sudo().factura_ids if m.state == 'posted')
+                    -m.amount_untaxed_signed * rec._fraccion_factura(m)
+                    for m in rec.sudo().factura_todas_ids if m.state == 'posted')
             else:
                 rec.costo_facturas = rec.costo_facturas  # Community: lo escribe el pull
 
-    @api.depends('factura_ids.amount_total_signed', 'factura_ids.state')
+    @api.depends('factura_ids.amount_total_signed', 'factura_ids.state',
+                 'factura_compartida_ids.amount_total_signed', 'factura_compartida_ids.state')
     def _compute_facturas_con_iva(self):
         for rec in self:
             if rec.company_id.payment_order_role == 'procesador':
                 rec.facturas_con_iva = sum(
-                    -m.amount_total_signed for m in rec.sudo().factura_ids if m.state == 'posted')
+                    -m.amount_total_signed * rec._fraccion_factura(m)
+                    for m in rec.sudo().factura_todas_ids if m.state == 'posted')
             else:
                 rec.facturas_con_iva = rec.facturas_con_iva  # Community: lo escribe el pull
 
@@ -256,6 +311,22 @@ class AccountPaymentOrder(models.Model):
     factura_ids = fields.One2many('account.move', 'payment_order_id', string='Facturas', domain=[
         ('move_type', 'in', ('in_invoice', 'in_refund')),
     ])
+    # Facturas COMPARTIDAS (2026-12-19): una misma factura puede estar en varias requisiciones vivas
+    # mientras tenga saldo pendiente (p. ej. una factura de Q150 entre 3 técnicos de Q50). La
+    # requisición que la reclamó primero es su dueña (`factura_ids`, vía `payment_order_id`); las
+    # demás la ven aquí. Cada una liquida solo hasta el monto de su propio depósito.
+    factura_compartida_ids = fields.Many2many(
+        'account.move', 'account_payment_order_factura_compartida_rel', 'order_id', 'move_id',
+        string='Facturas Compartidas', copy=False,
+        help='Facturas que ya pertenecen a otra requisición viva y que esta también usa. Una factura '
+             'puede estar en varias requisiciones mientras tenga saldo pendiente.')
+    factura_todas_ids = fields.Many2many(
+        'account.move', string='Facturas', compute='_compute_factura_todas_ids',
+        inverse='_inverse_factura_todas_ids',
+        domain=[('move_type', 'in', ('in_invoice', 'in_refund'))],
+        help='Las facturas de esta requisición. Una misma factura puede estar en varias requisiciones '
+             'mientras tenga saldo pendiente; al agregarla, el sistema decide solo si es propia o '
+             'compartida.')
     # Deliberadamente SIN filtro de state=posted en el domain (bug real, ver "Bug real: una
     # factura/pago conciliado que se resetea a Borrador desaparecía de la Orden" en el CLAUDE.md
     # de este módulo) - un domain en un One2many se aplica también AL LEER, no solo al buscar
@@ -756,11 +827,13 @@ class AccountPaymentOrder(models.Model):
         for rec in self:
             rec.ordenes_hijas_count = len(rec.ordenes_hijas_ids)
 
-    @api.depends('factura_ids.amount_total', 'factura_ids.state', 'pago_ids.amount', 'pago_ids.state')
+    @api.depends('factura_ids.amount_total', 'factura_ids.state', 'factura_compartida_ids.amount_total',
+                 'factura_compartida_ids.state', 'pago_ids.amount', 'pago_ids.state')
     def _compute_diferencia_conciliacion(self):
         for rec in self:
-            total_facturas = sum(rec.factura_ids.filtered(
-                lambda f: f.state == 'posted').mapped('amount_total'))
+            total_facturas = sum(
+                f.amount_total * rec._fraccion_factura(f)
+                for f in rec.factura_todas_ids.filtered(lambda f: f.state == 'posted'))
             total_pagos = sum(rec.pago_ids.filtered(
                 lambda p: p.state in ('in_process', 'paid')).mapped('amount'))
             rec.diferencia_conciliacion = total_facturas - total_pagos
@@ -1014,10 +1087,8 @@ class AccountPaymentOrder(models.Model):
         label = mirror.numero_autorizacion or mirror.partner_name or str(mirror.origin_id)
         if mirror.move_payment_state == 'paid':
             raise UserError(self.env._('La factura %s ya está completamente pagada.', label))
-        if mirror.linked_order_name and mirror.linked_order_name != self.name:
-            raise UserError(self.env._(
-                'La factura %(factura)s ya está vinculada a la Orden de Pago %(orden)s.',
-                factura=label, orden=mirror.linked_order_name))
+        # Una factura puede estar en varias requisiciones mientras tenga saldo pendiente (2026-12-19):
+        # ya no se bloquea por estar vinculada a otra; solo por estar pagada (arriba).
         if (self.tipo == 'pago_directo' and self.partner_id and self.partner_id.vat
                 and mirror.nit_contacto and mirror.nit_contacto != self.partner_id.vat):
             raise UserError(self.env._(
@@ -2022,7 +2093,7 @@ class AccountPaymentOrder(models.Model):
         self._check_es_administrador_contable()
         if not self.journal_id:
             raise UserError(self.env._('Define el Diario antes de Conciliar/Liquidar.'))
-        if self.tipo == 'pago_directo' and not self.factura_ids:
+        if self.tipo == 'pago_directo' and not self.factura_todas_ids:
             raise UserError(self.env._(
                 'Un Pago Directo debe incluir al menos una factura.'))
         if self.tipo == 'pago_directo' and self.state == 'aprobado':
@@ -2031,6 +2102,16 @@ class AccountPaymentOrder(models.Model):
             self._sync_pagos_nativos()
             if self.state == 'liquidado':
                 return True
+
+        if (self.tipo in ANTICIPO_TIPOS and not self.env.context.get('liquidacion_grupal')
+                and any(len(self._ordenes_vivas_de_factura(f)) > 1 for f in self.factura_todas_ids)):
+            # Factura compartida: solo se liquida cuando los pagos de TODAS las requisiciones
+            # suman el total de la factura, y entonces se liquidan todas juntas.
+            grupo = self._grupo_liquidacion_factura_compartida()
+            self._verificar_pagos_completos_grupo(grupo)
+            for orden in grupo.sorted('id'):
+                orden.with_context(liquidacion_grupal=True).action_conciliar()
+            return True
 
         # Solo las líneas de por cobrar/por pagar representan la deuda con el proveedor o
         # el contacto - las demás (caja, banco, "Pagos Pendientes"/outstanding) son solo el
@@ -2044,7 +2125,7 @@ class AccountPaymentOrder(models.Model):
         # otra Orden ya cubrió. Mismo signo que `balance` (debit-credit); positivo = todavía se
         # debe (factura), negativo = ya se pagó (pago) - de ahí el signo `-` en ambos casos.
         facturas_montos = []
-        for factura in self.factura_ids:
+        for factura in self.factura_todas_ids:
             if factura.state != 'posted':
                 continue
             for line in factura.line_ids:
@@ -2061,7 +2142,7 @@ class AccountPaymentOrder(models.Model):
             if pago.state not in ('in_process', 'paid'):
                 continue
             if pago.reconciled_invoice_ids or pago.reconciled_bill_ids:
-                if self.tipo == 'pago_directo' and pago.reconciled_bill_ids & self.factura_ids:
+                if self.tipo == 'pago_directo' and pago.reconciled_bill_ids & self.factura_todas_ids:
                     # Pago registrado desde la propia factura (botón Pagar) - ya está aplicado
                     # ahí, no se vuelve a netear (ver _sync_pagos_nativos()).
                     continue
@@ -2069,6 +2150,25 @@ class AccountPaymentOrder(models.Model):
             for line in pago.move_id.line_ids:
                 if line.account_id.reconcile and line.account_id.account_type in CUENTAS_A_NETEAR:
                     pagos_montos.append((line, -line.amount_residual))
+
+        if (self.tipo in ANTICIPO_TIPOS
+                and any(len(self._ordenes_vivas_de_factura(f)) > 1 for f in self.factura_todas_ids)):
+            if not pagos_montos:
+                raise UserError(self.env._(
+                    'La factura se comparte con otras requisiciones: confirme primero el pago de esta '
+                    'requisición (Pagos/Cheques) para liquidar solo hasta su monto.'))
+            # Factura compartida con otras requisiciones vivas: esta solo cruza hasta el monto de SUS
+            # depósitos (como Pago Directo), el resto del saldo queda para las demás. Si el depósito
+            # excede lo que queda de la factura, esa diferencia va a la Cuenta de Ajuste como siempre.
+            restante = -sum(monto for _, monto in pagos_montos)
+            facturas_capeadas = []
+            for line, monto in facturas_montos:
+                if restante <= 0:
+                    break
+                cubierto = min(monto, restante)
+                facturas_capeadas.append((line, cubierto))
+                restante -= cubierto
+            facturas_montos = facturas_capeadas
 
         factura_total = sum(monto for _, monto in facturas_montos)
         pago_total = sum(monto for _, monto in pagos_montos)
@@ -2160,6 +2260,47 @@ class AccountPaymentOrder(models.Model):
             self.env._('%(name)s quedó liquidada', name=self.name))
         return True
 
+    def _grupo_liquidacion_factura_compartida(self):
+        """Requisiciones de anticipo aún sin liquidar que comparten, directa o encadenadamente,
+        alguna factura con esta. Se liquidan todas juntas."""
+        self.ensure_one()
+        grupo = self
+        facturas = self.env['account.move']
+        while True:
+            nuevas = grupo.sudo().mapped('factura_todas_ids')
+            if nuevas == facturas:
+                break
+            facturas = nuevas
+            for f in facturas:
+                grupo |= self._ordenes_vivas_de_factura(f).filtered(
+                    lambda o: o.tipo in ANTICIPO_TIPOS and o.state != 'liquidado')
+        return grupo.filtered(lambda o: o.state != 'liquidado')
+
+    def _verificar_pagos_completos_grupo(self, grupo):
+        """Exige que todas las requisiciones del grupo estén aplicadas y que sus pagos confirmados
+        sumen el total pendiente de las facturas compartidas."""
+        no_aplicadas = grupo.filtered(lambda o: o.state != 'aplicado')
+        if no_aplicadas:
+            estados = dict(self._fields['state'].selection)
+            raise UserError(self.env._(
+                'La factura se comparte entre varias requisiciones y solo se liquidan todas juntas. '
+                'Faltan por aplicar su pago: %s.',
+                ', '.join('%s (%s)' % (o.name, estados.get(o.state, o.state)) for o in no_aplicadas)))
+        facturas = grupo.sudo().mapped('factura_todas_ids').filtered(lambda f: f.state == 'posted')
+        requerido = sum(abs(f.amount_residual) for f in facturas)
+        pagado = sum(
+            p.amount for o in grupo for p in o.pago_ids
+            if p.state in ('in_process', 'paid')
+            and not (p.reconciled_invoice_ids or p.reconciled_bill_ids))
+        if round(pagado, 2) < round(requerido, 2):
+            raise UserError(self.env._(
+                'La factura se comparte entre %(n)s requisiciones (%(nombres)s) y solo se liquidan '
+                'todas juntas cuando los pagos suman el total de la factura. Por pagar de la '
+                'factura: %(req).2f; pagos confirmados: %(pag).2f; faltan %(falta).2f. Registre '
+                'y confirme los pagos que faltan y luego liquide.',
+                n=len(grupo), nombres=', '.join(grupo.mapped('name')),
+                req=requerido, pag=pagado, falta=requerido - pagado))
+
     def _liberar_facturas_con_saldo(self):
         """Tras Conciliar un Pago Directo que cubrió solo PARTE del saldo de una factura, la
         deja libre (`payment_order_id = False`) para que otra Orden pueda tomarla y cubrir el
@@ -2205,11 +2346,19 @@ class AccountPaymentOrder(models.Model):
             return
         for rec in self.filtered(lambda o: o.tipo == 'pago_directo'
                                  and o.state in ('aprobado', 'liquidado')):
-            pagos = rec.factura_ids._get_reconciled_payments().filtered(
-                lambda p: not p.payment_order_id)
-            if pagos:
-                pagos.write({'payment_order_id': rec.id})
-            facturas = rec.factura_ids.filtered(lambda f: f.state == 'posted')
+            # Factura compartida con otra requisición de Pago Directo: el pago solo cuenta si se
+            # atribuyó a esta (el asistente de Pagar le preguntó al contador); si no, se ignora.
+            compartida = any(
+                len(rec._ordenes_vivas_de_factura(f).filtered(lambda o: o.tipo == 'pago_directo')) > 1
+                for f in rec.factura_todas_ids)
+            if not compartida:
+                pagos = rec.factura_todas_ids._get_reconciled_payments().filtered(
+                    lambda p: not p.payment_order_id)
+                if pagos:
+                    pagos.write({'payment_order_id': rec.id})
+            facturas = rec.factura_todas_ids.filtered(lambda f: f.state == 'posted')
+            # Compartida o no: se liquida cuando la factura queda pagada por completo, y así
+            # todas las requisiciones que la comparten se liquidan juntas.
             pagadas = bool(facturas) and all(
                 f.payment_state in ('paid', 'in_payment') for f in facturas)
             if rec.state == 'aprobado' and pagadas:
@@ -2298,8 +2447,9 @@ class AccountPaymentOrder(models.Model):
                     'Define el Técnico a depositar antes de crear un pago.'))
             raise UserError(self.env._('Define el Contacto antes de crear un pago.'))
 
-        total_facturas = sum(self.factura_ids.filtered(
-            lambda f: f.state == 'posted').mapped('amount_total'))
+        total_facturas = sum(
+            f.amount_total * self._fraccion_factura(f)
+            for f in self.factura_todas_ids.filtered(lambda f: f.state == 'posted'))
         ya_pagado = sum(self.pago_ids.filtered(
             lambda p: p.state in ('in_process', 'paid')).mapped('amount'))
         faltante = total_facturas - ya_pagado
@@ -2608,7 +2758,7 @@ class AccountPaymentOrder(models.Model):
         Documento SAT reclamado (`sat_document_ids`, solo existe en Enterprise)."""
         self.ensure_one()
         rec = self.sudo()  # Compras no necesariamente puede leer facturas (account.move)
-        return bool(rec.factura_ids) or bool(getattr(rec, 'sat_document_ids', False))
+        return bool(rec.factura_todas_ids) or bool(getattr(rec, 'sat_document_ids', False))
 
     def action_fin_compras(self):
         """Botón "Fin de intervención de Compras": Compras ya cotizó, actualizó precios, generó la
@@ -2942,7 +3092,7 @@ class AccountPaymentOrder(models.Model):
         entregado y ninguna tiene ya un pago conciliado, es en realidad un Pago Directo, no un
         Anticipo pendiente de Liquidación. No se cambia nada automáticamente - solo se avisa."""
         CUENTAS_A_NETEAR = ('asset_receivable', 'liability_payable')
-        facturas = self.factura_ids.filtered(lambda f: f.state == 'posted')
+        facturas = self.factura_todas_ids.filtered(lambda f: f.state == 'posted')
         if not facturas:
             return None
         ya_conciliadas = facturas.filtered(lambda f: any(

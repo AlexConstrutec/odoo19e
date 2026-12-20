@@ -223,7 +223,7 @@
                                 con el saldo restante disponible para que otra Orden lo cubra despues (nunca
                                 usa Cuenta de Ajuste, a diferencia de un Anticipo).
                             </p>
-                            <field name="factura_ids" widget="many2many" nolabel="1">
+                            <field name="factura_todas_ids" widget="many2many" nolabel="1">
                                 <list>
                                     <field name="made_sequence_gap" column_invisible="1"/>
                                     <field name="name" decoration-bf="1" decoration-danger="made_sequence_gap"/>
@@ -370,7 +370,7 @@
                             </div>
                             <field name="gasto_mirror_ids" widget="many2many" nolabel="1"
                                    readonly="state not in ('borrador', 'enviado', 'en_compras', 'aprobado', 'aplicado')"
-                                   domain="[('disponible_pago', '=', True), ('linked_order_name', '=', False)]">
+                                   domain="[('disponible_pago', '=', True)]">
                                 <list default_order="fecha_certificacion desc">
                                     <field name="partner_name" string="Proveedor"/>
                                     <field name="numero_documento" string="Número de Factura"/>
@@ -472,7 +472,7 @@
                     </notebook>
                     <group>
                         <field name="observaciones" required="state == 'borrador'"
-                               placeholder="Por favor especifique brevemente para qué fin se utilizará esta requisición. Ej.: compra de tubería PVC para reparar la fuga del baño de la agencia Xela Las Américas."/>
+                               placeholder="Las observaciones ahora son obligatorias. Por favor especifique brevemente para qué fin se utilizará esta requisición. Ej.: compra de tubería PVC para reparar la fuga del baño de la agencia Xela Las Américas."/>
                     </group>
                 </sheet>
                 <chatter/>

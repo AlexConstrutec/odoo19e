@@ -16,6 +16,19 @@ class AccountMove(models.Model):
              'limpia: es un registro histórico aditivo de cada Orden que alguna vez pagó (total o '
              'parcialmente) esta factura, incluidas las que ya se liberaron.')
 
+    payment_order_compartida_ids = fields.Many2many(
+        'account.payment.order', string='Requisiciones que usan esta factura',
+        compute='_compute_payment_order_compartida_ids',
+        help='Todas las requisiciones vivas que usan esta factura: la dueña (payment_order_id) y las que '
+             'la comparten. Una factura puede estar en varias mientras tenga saldo pendiente; cada una '
+             'liquida solo hasta el monto de su propio depósito.')
+
+    def _compute_payment_order_compartida_ids(self):
+        Order = self.env['account.payment.order'].sudo()
+        for move in self:
+            move.payment_order_compartida_ids = move.payment_order_id | (
+                Order.search([('factura_compartida_ids', 'in', move.id)]) if move.id else Order)
+
     @api.model_create_multi
     def create(self, vals_list):
         moves = super().create(vals_list)
@@ -56,6 +69,13 @@ class AccountMove(models.Model):
         res = super().write(vals)
         if vals.get('payment_order_id'):
             self.payment_order_ids = [(4, vals['payment_order_id'])]
+        if 'state' in vals and vals['state'] != 'posted':
+            # Requisiciones que solo COMPARTEN la factura y ya estaban liquidadas con ella.
+            for orden in self.env['account.payment.order'].sudo().search([
+                    ('factura_compartida_ids', 'in', self.ids), ('state', '=', 'liquidado')]):
+                docs = orden.factura_compartida_ids & self
+                orden._reaccionar_a_documento_desconciliado(
+                    docs, dict(self._fields['state'].selection).get(vals['state'], vals['state']))
         if afectadas:
             nuevo_state_label = dict(self._fields['state'].selection).get(vals['state'], vals['state'])
             for orden in afectadas.mapped('payment_order_id'):
