@@ -1749,6 +1749,8 @@ class AccountPaymentOrder(models.Model):
                 'periodo_al': self.periodo_al,
                 'orden_padre_id': self.id,
                 'lote_origen': self.name,
+                # Las Observaciones son obligatorias al enviar: cada hija hereda las de la original.
+                'observaciones': self.observaciones,
                 'cuenta_acreditar': linea.cuenta_acreditar,
                 'banco': linea.banco,
                 'tipo_cuenta': linea.tipo_cuenta,
