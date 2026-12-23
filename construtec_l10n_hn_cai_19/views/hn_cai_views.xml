@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hn_cai_view_list" model="ir.ui.view">
+        <field name="name">construtec.hn.cai.list</field>
+        <field name="model">construtec.hn.cai</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="state != 'open'">
+                <field name="name"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="journal_id"/>
+                <field name="document_type"/>
+                <field name="range_display"/>
+                <field name="remaining"/>
+                <field name="date_limit"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="hn_cai_view_form" model="ir.ui.view">
+        <field name="name">construtec.hn.cai.form</field>
+        <field name="model">construtec.hn.cai</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_moves" type="object" class="oe_stat_button" icon="fa-file-text-o">
+                            <field name="move_count" widget="statinfo" string="Documentos"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archivado" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <group>
+                        <group>
+                            <field name="name" placeholder="XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XX"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="journal_id"/>
+                            <field name="document_type"/>
+                            <field name="date_limit"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="establishment"/>
+                            <field name="emission_point"/>
+                            <field name="range_from" options="{'format': false}"/>
+                            <field name="range_to" options="{'format': false}"/>
+                            <field name="next_number" options="{'format': false}"/>
+                            <field name="remaining"/>
+                            <field name="range_display"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="hn_cai_action" model="ir.actions.act_window">
+        <field name="name">CAI (Honduras)</field>
+        <field name="res_model">construtec.hn.cai</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="hn_cai_menu" name="CAI (Honduras)" parent="account.menu_finance_configuration"
+              action="hn_cai_action" groups="account.group_account_manager" sequence="90"/>
+</odoo>
