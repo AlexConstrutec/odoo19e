@@ -1,6 +1,6 @@
 {
     'name': 'Construtec Facturación Honduras (CAI)',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Accounting/Localizations',
     'summary': 'Facturación con CAI del SAR (autoimpresor) para compañías de Honduras',
     'author': 'Alex Martínez',

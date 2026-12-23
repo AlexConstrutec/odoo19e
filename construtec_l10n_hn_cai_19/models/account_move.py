@@ -57,12 +57,6 @@ class AccountMove(models.Model):
         if any(move.hn_fiscal_number for move in self):
             raise UserError('No se puede eliminar un documento con número fiscal; cancélelo.')
 
-    def _get_name_invoice_report(self):
-        self.ensure_one()
-        if self.hn_cai_id:
-            return 'construtec_l10n_hn_cai_19.report_invoice_document'
-        return super()._get_name_invoice_report()
-
     # ------------------------------------------------------------------ Impresión
 
     def _hn_report_amounts(self):
