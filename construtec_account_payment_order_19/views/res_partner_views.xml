@@ -31,4 +31,29 @@
             </sheet>
         </field>
     </record>
+
+    <record id="res_partner_form_holding" model="ir.ui.view">
+        <field name="name">res.partner.form.holding</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='vat']" position="after">
+                <field name="holding_id" options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="res_partner_search_holding" model="ir.ui.view">
+        <field name="name">res.partner.search.holding</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <field name="parent_id" position="after">
+                <field name="holding_id"/>
+            </field>
+            <filter name="group_company" position="after">
+                <filter name="group_holding" string="Holding" context="{'group_by': 'holding_id'}"/>
+            </filter>
+        </field>
+    </record>
 </odoo>

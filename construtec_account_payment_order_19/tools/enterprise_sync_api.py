@@ -346,6 +346,20 @@ def create_partner_in_enterprise(url, db, login, api_key, vals):
         [db, uid, api_key, 'res.partner', 'create_partner_from_community', [[], vals]])
 
 
+def sync_partner_in_enterprise(url, db, login, api_key, ref, vals):
+    """Crea, LIGA por NIT o actualiza (Holding) un `res.partner` en Enterprise sin duplicar. Devuelve
+    `{'id': <id real en Enterprise>, 'created': bool}`. Ver `res.partner.sync_partner_from_community`
+    (método idempotente, con candado por NIT)."""
+    if not (url and db and login and api_key):
+        raise EnterpriseSyncError(
+            'Sincronización de Contactos incompleta (falta URL, base de datos, usuario o '
+            'API Key).')
+    uid = authenticate(url, db, login, api_key)
+    return _jsonrpc(
+        url, 'object', 'execute_kw',
+        [db, uid, api_key, 'res.partner', 'sync_partner_from_community', [ref or False, vals]])
+
+
 def link_gasto_documents_in_enterprise(url, db, login, api_key, external_ref, sat_document_ids):
     """Vincula Documentos SAT (facturas de gastos) a una Requisición de Viáticos YA enviada y
     existente en Enterprise - el técnico las elige en Community DESPUÉS de enviar (2026-10-17:

@@ -1,10 +1,13 @@
 import logging
+import re
 
-from odoo import api, fields, models
+from odoo import SUPERUSER_ID, api, fields, models
+from odoo.exceptions import ValidationError
 
 from .account_payment_order import _resolve_employee_for_partner
 from ..tools.enterprise_sync_api import (
     EnterpriseSyncError, create_partner_in_enterprise, set_partner_contrata_in_enterprise,
+    sync_partner_in_enterprise,
 )
 
 _logger = logging.getLogger(__name__)
@@ -51,6 +54,43 @@ class ResPartner(models.Model):
              'registro en Community - no confundir con el id propio de este registro. Vacío '
              'en cualquier contacto que no llegó por esa sincronización (la inmensa mayoría '
              'en Enterprise, donde este campo nunca se usa).')
+
+    holding_id = fields.Many2one(
+        'res.partner', string='Holding', index=True, copy=False,
+        domain="[('is_company', '=', True)]",
+        help='Contacto dueño del grupo (por ejemplo, la marca que vende franquicias). Solo sirve '
+             'para agrupar contactos; no cambia direcciones, NIT ni la facturación. Se asigna en '
+             'Community y viaja a Enterprise (Community manda).')
+
+    @api.constrains('holding_id')
+    def _check_holding_recursion(self):
+        if self._has_cycle('holding_id'):
+            raise ValidationError(self.env._('Un Holding no puede depender de sí mismo, ni de forma indirecta.'))
+
+    # ---- NIT: comparación para no duplicar contactos entre Community y Enterprise ----
+
+    @api.model
+    def _nit_normalizado(self, vat):
+        """NIT sin guiones/espacios/puntos y en mayúsculas, sin prefijo de país «GT». Vacío si no es un NIT
+        comparable: sin NIT o «CF» (consumidor final), que no identifica a nadie."""
+        nit = re.sub(r'[^0-9A-Z]', '', (vat or '').upper())
+        if nit.startswith('GT') and len(nit) > 2:
+            nit = nit[2:]
+        return '' if nit in ('', 'CF') else nit
+
+    @api.model
+    def _buscar_por_nit(self, vat):
+        """Contactos RAÍZ (sin padre), activos o archivados, cuyo NIT normalizado coincide con `vat`.
+        Orden determinista: activos primero y luego el id más bajo - dos corridas siempre escogen el mismo."""
+        nit = self._nit_normalizado(vat)
+        if not nit:
+            return self.browse()
+        self.env.cr.execute("""
+            SELECT id FROM res_partner
+             WHERE parent_id IS NULL AND vat IS NOT NULL
+               AND regexp_replace(regexp_replace(upper(vat), '[^0-9A-Z]', '', 'g'), '^GT(?=.)', '') = %s
+             ORDER BY active DESC, id ASC""", (nit,))
+        return self.browse([r[0] for r in self.env.cr.fetchall()])
 
     partner_sync_state = fields.Selection(
         [('pendiente', 'Pendiente'), ('enviado', 'Enviado'), ('error', 'Error')],
@@ -107,11 +147,43 @@ class ResPartner(models.Model):
             elif not quiere and partner._es_contrata_actual():
                 partner.sudo().write({'category_id': [(3, category.id)]})
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        partners = super().create(vals_list)
+        if not self.env.context.get('skip_partner_push'):
+            partners._encolar_envio_a_enterprise()
+        return partners
+
+    def _envio_a_enterprise_activo(self):
+        company = self.env.company
+        return company.payment_order_role == 'solicitante' and company.payment_order_sync_enabled
+
+    def _encolar_envio_a_enterprise(self, cambio_holding=False):
+        """Deja en cola ('pendiente') el envío a Enterprise de los contactos que lo necesitan; NUNCA hace la
+        llamada de red aquí (el cron/el botón la hacen). Aplica a:
+        - una EMPRESA nueva con NIT comparable que todavía no está vinculada (sin `enterprise_partner_ref`):
+          Enterprise la liga por NIT si ya existe, o la crea si no;
+        - un contacto ya vinculado al que le cambió el Holding.
+        Un contacto que llegó DESDE Enterprise (con `enterprise_partner_ref`) y no cambió de Holding no se
+        encola, así que el jale nunca dispara un envío de vuelta."""
+        if not self._envio_a_enterprise_activo():
+            return
+        for partner in self.sudo().with_context(skip_partner_push=True):
+            if partner.enterprise_partner_ref:
+                if cambio_holding and partner.partner_sync_state != 'pendiente':
+                    partner.write({'partner_sync_state': 'pendiente', 'partner_sync_error': False})
+            elif (partner.is_company and not partner.parent_id and partner._nit_normalizado(partner.vat)
+                  and partner.partner_sync_state not in ('pendiente', 'enviado')):
+                partner.write({'partner_sync_state': 'pendiente', 'partner_sync_error': False})
+
     def write(self, vals):
         antes = {}
         if 'category_id' in vals and not self.env.context.get('skip_contrata_push'):
             antes = {partner.id: partner._es_contrata_actual() for partner in self}
         res = super().write(vals)
+        if not self.env.context.get('skip_partner_push') and (
+                'holding_id' in vals or 'vat' in vals or 'is_company' in vals):
+            self._encolar_envio_a_enterprise(cambio_holding='holding_id' in vals)
         if antes:
             self.filtered(
                 lambda p: p._es_contrata_actual() != antes.get(p.id))._push_contrata_to_enterprise()
@@ -183,28 +255,63 @@ class ResPartner(models.Model):
         tumbando el cron entero cada vez que corre. Mismo patrón que ya usa correctamente
         `hr.employee._sync_personal_data_to_enterprise()` (un `for` sobre `self`, nunca
         `ensure_one()`) - se replica aquí."""
+        # 2026-12-23: ahora también lo usa la cola automática de contactos con NIT y el envío del Holding
+        # (ver `_encolar_envio_a_enterprise`). Reglas para NO duplicar nunca:
+        #  - con `enterprise_partner_ref` se actualiza ESE contacto (nunca se crea otro);
+        #  - sin ref y con NIT, Enterprise busca por NIT (serializado con un candado) y liga el que ya existe;
+        #  - la copia solo se liga si ese id de Enterprise no lo tiene ya OTRO contacto de aquí.
         company = self.env.company
         if company.payment_order_role != 'solicitante' or not company.payment_order_sync_enabled:
             return
         for partner in self:
-            vals = {'name': partner.name, 'phone': partner.phone or False}
+            partner = partner.sudo()
             try:
-                new_ref = create_partner_in_enterprise(
+                vals = {'name': partner.name, 'phone': partner.phone or False}
+                if partner._nit_normalizado(partner.vat):
+                    vals.update({'vat': partner.vat, 'is_company': partner.is_company})
+                if partner.holding_id:
+                    holding = partner.holding_id
+                    if not holding.enterprise_partner_ref and not self.env.context.get('holding_depth'):
+                        holding.with_context(holding_depth=1)._push_new_partner_to_enterprise()
+                    if not holding.enterprise_partner_ref:
+                        raise EnterpriseSyncError(self.env._(
+                            'El Holding «%s» todavía no existe en Enterprise (necesita NIT para enviarse). '
+                            'Envíelo primero.', holding.name))
+                    vals['holding_ref'] = holding.enterprise_partner_ref
+                else:
+                    vals['holding_ref'] = 0
+                resultado = sync_partner_in_enterprise(
                     company.payment_order_sync_url, company.payment_order_sync_db,
-                    company.payment_order_sync_login, company.payment_order_sync_api_key, vals)
+                    company.payment_order_sync_login, company.payment_order_sync_api_key,
+                    partner.enterprise_partner_ref or False, vals)
+                new_ref = resultado['id']
+                if not partner.enterprise_partner_ref:
+                    otro = self.with_context(active_test=False).sudo().search(
+                        [('enterprise_partner_ref', '=', new_ref), ('id', '!=', partner.id)], limit=1)
+                    if otro:
+                        raise EnterpriseSyncError(self.env._(
+                            'Ya existe en Enterprise (id %(ref)s) y ya está vinculado al contacto «%(otro)s» '
+                            'de aquí. No se vinculó para no duplicar; revise cuál de los dos contactos sobra.',
+                            ref=new_ref, otro=otro.display_name))
             except EnterpriseSyncError as exc:
-                _logger.warning('Error creando el contacto %s en Enterprise: %s', partner.id, exc)
-                partner.write({'partner_sync_state': 'error', 'partner_sync_error': str(exc)})
+                _logger.warning('Error enviando el contacto %s a Enterprise: %s', partner.id, exc)
+                partner.with_context(skip_partner_push=True).write(
+                    {'partner_sync_state': 'error', 'partner_sync_error': str(exc)})
             else:
-                partner.write({
+                era_nuevo = not partner.enterprise_partner_ref
+                partner.with_context(skip_partner_push=True).write({
                     'enterprise_partner_ref': new_ref,
                     'partner_sync_state': 'enviado', 'partner_sync_error': False,
                 })
+                if era_nuevo:
+                    partner.message_post(body=self.env._(
+                        'Contacto creado en Enterprise.') if resultado.get('created') else self.env._(
+                        'Vinculado al contacto que ya existía en Enterprise (mismo NIT); no se creó otro.'))
                 if partner._es_contrata_actual():
                     partner._push_contrata_to_enterprise()
 
     def action_retry_partner_sync(self):
-        self.filtered(lambda p: p.partner_sync_state == 'error')._push_new_partner_to_enterprise()
+        self.filtered(lambda p: p.partner_sync_state in ('error', 'pendiente'))._push_new_partner_to_enterprise()
 
     @api.model
     def _cron_retry_partner_sync(self):
@@ -214,12 +321,70 @@ class ResPartner(models.Model):
         # encontraba nada (otro síntoma del mismo bug real de arriba). El chequeo de rol/company
         # que de verdad importa ya lo hace `_push_new_partner_to_enterprise()` internamente
         # (`self.env.company`, la compañía de ejecución del cron, no la del contacto).
-        self.search([('partner_sync_state', '=', 'error')])._push_new_partner_to_enterprise()
+        self.search([('partner_sync_state', 'in', ('error', 'pendiente'))], order='id', limit=200)._push_new_partner_to_enterprise()
         self.search([('contrata_sync_state', '=', 'error')])._push_contrata_to_enterprise()
 
     # Campos que `create_partner_from_community()` acepta - una fuga de la API Key de
     # integración nunca puede crear un contacto con más que esto (ej. asignarle rangos de
     # cliente/proveedor "reales" con permisos de facturación, o vincularlo a otra compañía).
+    @api.model
+    def sync_partner_from_community(self, ref, vals):
+        """Lado Enterprise (llamado por XML-RPC desde Community): crea, LIGA o actualiza un contacto SIN
+        duplicar. Método idempotente - se puede llamar las veces que sea con lo mismo y deja un único contacto:
+        - `ref` (id real en Enterprise) -> se actualiza ese contacto (solo el Holding; nunca otros datos);
+        - sin `ref` y con NIT comparable -> se busca por NIT (ignora guiones/mayúsculas/«GT», incluye
+          archivados) bajo un candado por NIT, así dos llamadas simultáneas no crean dos contactos; si existe
+          se liga ese y NO se tocan sus datos;
+        - si no existe, se crea (solo `name`/`phone`/`vat`/`is_company`, lista blanca, igual que
+          `create_partner_from_community`).
+        `holding_ref`: id del Holding en Enterprise (0 = sin Holding). Al ligar por NIT un contacto que ya
+        existía, un Holding vacío NO borra el que Enterprise ya tuviera. Devuelve `{'id', 'created'}`."""
+        vals = vals or {}
+        nit = self._nit_normalizado(vals.get('vat'))
+        # Odoo trabaja en REPEATABLE READ: la foto de la base se toma en la primera consulta de la transacción,
+        # ANTES de esperar un candado. Un candado tomado en la misma transacción haría que quien espera NO vea el
+        # contacto que el otro acaba de crear (bug real encontrado en la prueba de 8 llamadas simultáneas: se
+        # crearon 3 contactos). Por eso: el candado va en una conexión APARTE, y la búsqueda+creación en una
+        # transacción NUEVA (foto tomada ya con el candado en la mano) que se confirma ANTES de soltarlo.
+        lock_key = 'construtec_nit_' + nit if (nit and not ref) else None
+        with self.pool.cursor() as lock_cr:
+            try:
+                if lock_key:
+                    lock_cr.execute('SELECT pg_advisory_lock(hashtext(%s))', (lock_key,))
+                with self.pool.cursor() as work_cr:
+                    work_env = api.Environment(work_cr, SUPERUSER_ID, {})
+                    return work_env['res.partner']._sync_partner_from_community_locked(ref, vals)
+            finally:
+                if lock_key:
+                    lock_cr.execute('SELECT pg_advisory_unlock_all()')
+
+    def _sync_partner_from_community_locked(self, ref, vals):
+        holding_ref = vals.get('holding_ref')
+        clean = {k: v for k, v in vals.items()
+                 if k in ('name', 'phone', 'vat', 'is_company') and v}
+        Partner = self.sudo().with_context(active_test=False)
+        partner = Partner.browse(int(ref)).exists() if ref else Partner.browse()
+        if ref and not partner:
+            raise ValueError('El contacto no existe en Enterprise (id %s).' % ref)
+        created = False
+        if not partner:
+            if Partner._nit_normalizado(clean.get('vat')):
+                partner = Partner._buscar_por_nit(clean.get('vat'))[:1]
+            if not partner:
+                if not clean.get('name'):
+                    raise ValueError('Falta el nombre del contacto.')
+                clean['customer_rank'] = 1
+                partner = Partner.create(clean)
+                partner._apply_construtec_tags()
+                created = True
+        if holding_ref is not None and (ref or created or holding_ref):
+            holding = Partner.browse(int(holding_ref)).exists() if holding_ref else Partner.browse()
+            if holding_ref and not holding:
+                raise ValueError('El Holding no existe en Enterprise (id %s).' % holding_ref)
+            if holding.id != partner.holding_id.id:
+                partner.write({'holding_id': holding.id or False})
+        return {'id': partner.id, 'created': created}
+
     PARTNER_FROM_COMMUNITY_ALLOWED_FIELDS = ('name', 'phone')
 
     def create_partner_from_community(self, vals):
