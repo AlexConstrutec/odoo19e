@@ -14,6 +14,7 @@ from . import res_config_settings_materials
 from . import account_payment_order_sync_log
 from . import account_payment_order_enterprise_company
 from . import res_partner
+from . import res_partner_vinculo
 from . import res_partner_bank
 from . import hr_employee
 from . import hr_department_analytic

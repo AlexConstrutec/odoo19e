@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_partner_form_vinculo" model="ir.ui.view">
+        <field name="name">res.partner.form.vinculo</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <sheet position="inside">
+                <group name="vinculo_construtec" invisible="not enterprise_url and not community_url">
+                    <field name="enterprise_url" widget="url" text="Abrir en Enterprise" invisible="not enterprise_url"/>
+                    <field name="community_url" widget="url" text="Abrir en Community" invisible="not community_url"/>
+                    <field name="community_link_state" invisible="not enterprise_url"/>
+                    <field name="community_link_error" invisible="community_link_state != 'error'"/>
+                </group>
+            </sheet>
+        </field>
+    </record>
+
+    <record id="hr_employee_form_vinculo" model="ir.ui.view">
+        <field name="name">hr.employee.form.vinculo</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <sheet position="inside">
+                <group name="vinculo_construtec" groups="hr.group_hr_user"
+                       invisible="not enterprise_url and not community_url">
+                    <field name="enterprise_url" widget="url" text="Abrir en Enterprise" invisible="not enterprise_url"/>
+                    <field name="community_url" widget="url" text="Abrir en Community" invisible="not community_url"/>
+                </group>
+            </sheet>
+        </field>
+    </record>
+
+    <record id="action_archivar_duplicados" model="ir.actions.server">
+        <field name="name">Archivar duplicados (conservar usuario/empleado)</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="binding_model_id" ref="base.model_res_partner"/>
+        <field name="binding_view_types">list</field>
+        <field name="group_ids" eval="[(4, ref('base.group_partner_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_construtec_archivar_duplicados()</field>
+    </record>
+</odoo>
