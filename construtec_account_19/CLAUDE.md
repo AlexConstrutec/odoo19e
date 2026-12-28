@@ -1186,3 +1186,10 @@ vacío sin error.
 
 **Verificado** en `construtec_test`: compute contra búsqueda, negaciones y el dominio del selector de Pago
 Directo.
+
+## Monto sin IVA por línea (19.0.1.16.0)
+
+`construtec.sat.document.line.monto_sin_iva`: el `MontoGravable` del XML; si no viene (o la línea se edita),
+cantidad × precio − descuento − IVA. El catálogo de proveedores lleva `precio_referencia_sin_iva` y
+`precio_referencia_neto` (pagado con IVA por unidad) de la última compra; `precio_referencia` no cambia.
+La migración llena lo ya importado. En combustibles `MontoGravable` no incluye el IDP.

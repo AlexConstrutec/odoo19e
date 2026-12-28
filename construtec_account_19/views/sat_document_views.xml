@@ -115,6 +115,7 @@
                                     <field name="monto_descuento"/>
                                     <field name="otro_descuento" optional="hide"/>
                                     <field name="monto_iva"/>
+                                    <field name="monto_sin_iva" sum="Sin IVA"/>
                                     <field name="monto_total" sum="Total"/>
                                     <field name="product_id"/>
                                     <field name="account_id"/>
@@ -291,6 +292,7 @@
                 <field name="cantidad"/>
                 <field name="precio_unitario"/>
                 <field name="monto_iva" sum="IVA"/>
+                <field name="monto_sin_iva" sum="Sin IVA"/>
                 <field name="monto_total" sum="Total"/>
             </list>
         </field>

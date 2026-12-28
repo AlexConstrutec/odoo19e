@@ -426,6 +426,8 @@ class ConstructecSatDocument(models.Model):
                 'otro_descuento': line.get('otro_descuento', 0.0),
                 'monto_iva': line.get('monto_iva', 0.0),
                 'monto_total': line.get('monto_total', 0.0),
+                # Solo si el XML trae MontoGravable; si no, lo calcula el campo.
+                **({'monto_sin_iva': line['monto_sin_iva']} if 'monto_sin_iva' in line else {}),
             }) for line in vals.get('lines', [])]
 
             document = self.create({
@@ -1536,12 +1538,22 @@ class ConstructecSatDocumentLine(models.Model):
         string='Otro Descuento', help='Campo "OtrosDescuento" del DTE, informativo.')
     monto_iva = fields.Float(string='IVA')
     monto_total = fields.Float(string='Total')
+    monto_sin_iva = fields.Float(
+        string='Monto sin IVA', compute='_compute_monto_sin_iva', store=True, readonly=False,
+        help='Costo de la línea sin IVA y ya con el descuento. Al importar es el MontoGravable del XML; '
+             'si el XML no lo trae (o la línea se edita a mano) es cantidad × precio − descuento − IVA.')
     product_id = fields.Many2one('product.product', string='Producto')
     account_id = fields.Many2one(
         'account.account', string='Cuenta Contable',
         help='Requerida para poder convertir el documento a factura. Se completa manualmente al '
              'revisar el documento importado - n8n no intenta mapearla automáticamente.')
     tax_ids = fields.Many2many('account.tax', string='Impuestos')
+
+    @api.depends('cantidad', 'precio_unitario', 'monto_descuento', 'monto_iva')
+    def _compute_monto_sin_iva(self):
+        for line in self:
+            line.monto_sin_iva = (
+                line.cantidad * line.precio_unitario - line.monto_descuento - line.monto_iva)
 
     @api.model_create_multi
     def create(self, vals_list):

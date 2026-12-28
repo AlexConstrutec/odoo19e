@@ -9,6 +9,7 @@
                 <field name="codigo"/>
                 <field name="partner_name"/>
                 <field name="precio_referencia"/>
+                <field name="precio_referencia_sin_iva"/>
                 <field name="ultima_fecha_compra"/>
                 <field name="pendiente_verificar"/>
                 <field name="received_date"/>

@@ -266,7 +266,7 @@ _ETIQUETAS_CONOCIDAS = {
     'Certificacion', 'NumeroAutorizacion', 'NITCertificador', 'NombreCertificador',
     'FechaHoraCertificacion',
     'Items', 'Item', 'Descripcion', 'Cantidad', 'PrecioUnitario', 'Descuento',
-    'OtrosDescuento', 'Total', 'Impuestos', 'Impuesto', 'NombreCorto', 'MontoImpuesto',
+    'OtrosDescuento', 'Total', 'Impuestos', 'Impuesto', 'NombreCorto', 'MontoImpuesto', 'MontoGravable',
     'Totales', 'TotalImpuestos', 'TotalImpuesto', 'GranTotal',
     'Complementos', 'Complemento', 'ReferenciasNota',
     'RetencionesFacturaEspecial', 'RetencionISR', 'RetencionIVA', 'TotalMenosRetenciones',
@@ -397,6 +397,7 @@ def _parse_dte_xml(xml_bytes: bytes) -> dict:
     lines = []
     for item in root.findall('.//dte:Items/dte:Item', NS):
         monto_iva_linea = 0.0
+        monto_gravable_linea = 0.0
         for impuesto in item.findall('.//dte:Impuestos/dte:Impuesto', NS):
             # Solo IVA - un ítem de combustible trae también un Impuesto
             # NombreCorto="PETROLEO" aquí mismo, y sumarlo aquí también
@@ -409,6 +410,9 @@ def _parse_dte_xml(xml_bytes: bytes) -> dict:
             monto_el = impuesto.find('dte:MontoImpuesto', NS)
             if monto_el is not None and monto_el.text:
                 monto_iva_linea += float(monto_el.text)
+            gravable_el = impuesto.find('dte:MontoGravable', NS)
+            if gravable_el is not None and gravable_el.text:
+                monto_gravable_linea += float(gravable_el.text)
 
         def _text(tag, default='0'):
             el = item.find(f'dte:{tag}', NS)
@@ -425,6 +429,7 @@ def _parse_dte_xml(xml_bytes: bytes) -> dict:
             'otro_descuento': float(_text('OtrosDescuento')),
             'monto_iva': monto_iva_linea,
             'monto_total': float(_text('Total')),
+            **({'monto_sin_iva': monto_gravable_linea} if monto_gravable_linea else {}),
         })
 
     return {

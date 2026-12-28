@@ -29,6 +29,7 @@
                         <group>
                             <field name="currency_id" invisible="1"/>
                             <field name="precio_referencia"/>
+                            <field name="precio_referencia_sin_iva"/>
                             <field name="primera_fecha_compra"/>
                             <field name="ultima_fecha_compra"/>
                             <field name="sync_date"/>
@@ -50,6 +51,7 @@
                 <field name="partner_id"/>
                 <field name="uom_id" optional="hide"/>
                 <field name="precio_referencia"/>
+                <field name="precio_referencia_sin_iva"/>
                 <field name="primera_fecha_compra"/>
                 <field name="ultima_fecha_compra"/>
                 <field name="sync_state" widget="badge"

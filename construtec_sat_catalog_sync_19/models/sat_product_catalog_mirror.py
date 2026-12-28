@@ -54,6 +54,8 @@ class ConstructecMaterialsCatalogMirror(models.Model):
     uom_name = fields.Char(string='Unidad de Medida')
     currency_name = fields.Char(string='Moneda')
     precio_referencia = fields.Float(string='Precio de Referencia')
+    precio_referencia_sin_iva = fields.Float(string='Costo sin IVA', digits=(16, 4))
+    precio_referencia_neto = fields.Float(string='Pagado con IVA', digits=(16, 4))
     primera_fecha_compra = fields.Date(string='Primera Compra')
     ultima_fecha_compra = fields.Date(string='Última Compra')
     company_id = fields.Many2one(

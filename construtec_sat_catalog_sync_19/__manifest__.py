@@ -3,7 +3,7 @@
 {
     'name': 'Construtec Catálogo SAT (Sync)',
     'summary': 'Catálogo de productos de proveedor derivado de los Documentos SAT - mismo modelo en Enterprise y Community',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'license': 'AGPL-3',
     'category': 'Inventory',
     'author': 'Alex Martinez',

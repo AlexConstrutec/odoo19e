@@ -79,6 +79,12 @@ class ConstructecSatProductCatalog(models.Model):
         help='Precio unitario tomado del documento SAT más reciente de este proveedor para este '
              'producto - una referencia para los técnicos, no un precio de lista ni de compra '
              'vigente garantizado.')
+    precio_referencia_sin_iva = fields.Monetary(
+        string='Costo sin IVA', currency_field='currency_id',
+        help='Monto sin IVA de la línea de la última compra entre su cantidad (ya con descuento).')
+    precio_referencia_neto = fields.Monetary(
+        string='Pagado con IVA', currency_field='currency_id',
+        help='Lo que se pagó por unidad en la última compra: costo sin IVA más IVA.')
     primera_fecha_compra = fields.Date(string='Primera Compra', readonly=True)
     ultima_fecha_compra = fields.Date(string='Última Compra', readonly=True)
     sync_state = fields.Selection([
@@ -103,6 +109,14 @@ class ConstructecSatProductCatalog(models.Model):
     def _compute_name_normalized(self):
         for record in self:
             record.name_normalized = (record.name or '').strip().upper()
+
+    @api.model
+    def _sat_costos_desde_linea(self, line):
+        cantidad = line.cantidad or 1.0
+        return {
+            'precio_referencia_sin_iva': line.monto_sin_iva / cantidad,
+            'precio_referencia_neto': (line.monto_sin_iva + line.monto_iva) / cantidad,
+        }
 
     @api.model
     def _sat_register_from_line(self, document, line):
@@ -147,6 +161,7 @@ class ConstructecSatProductCatalog(models.Model):
                 'company_id': document.company_id.id,
                 'currency_id': document.currency_id.id,
                 'precio_referencia': line.precio_unitario,
+                **self._sat_costos_desde_linea(line),
                 'primera_fecha_compra': fecha,
                 'ultima_fecha_compra': fecha,
                 'bien_o_servicio': line.bien_o_servicio or False,
@@ -159,6 +174,7 @@ class ConstructecSatProductCatalog(models.Model):
             if not entry.ultima_fecha_compra or fecha >= entry.ultima_fecha_compra:
                 vals['ultima_fecha_compra'] = fecha
                 vals['precio_referencia'] = line.precio_unitario
+                vals.update(self._sat_costos_desde_linea(line))
             if vals:
                 entry.write(vals)
                 cambio = True
@@ -182,6 +198,8 @@ class ConstructecSatProductCatalog(models.Model):
             'uom_name': self.uom_id.display_name if self.uom_id else False,
             'currency_name': self.currency_id.name,
             'precio_referencia': self.precio_referencia,
+            'precio_referencia_sin_iva': self.precio_referencia_sin_iva,
+            'precio_referencia_neto': self.precio_referencia_neto,
             'primera_fecha_compra': self.primera_fecha_compra.isoformat() if self.primera_fecha_compra else False,
             'ultima_fecha_compra': self.ultima_fecha_compra.isoformat() if self.ultima_fecha_compra else False,
             'company_id': self.company_id.id,
