@@ -104,6 +104,11 @@ def desglose_ticket(env, rec, conceptos):
                 pct = (dif / total_valor * 100.0) if total_valor else 0.0
                 cuerpo += _fila([escape('Otros tipos'), _fmt(env, rec, dif), Markup('%.1f %%') % pct], estilo=SUB, sangria=True)
         i = j
+    resto = total_valor - sum(rec[c[1]] or 0.0 for c in conceptos if c[3] == 0)
+    if abs(resto) > 0.005:
+        pct = (resto / total_valor * 100.0) if total_valor else 0.0
+        cuerpo += _fila([escape('Ajuste según cálculo de Community'), _fmt(env, rec, resto),
+                         Markup('%.1f %%') % pct], estilo=SUB)
     cuerpo += _fila([escape('Costo Total'), _fmt(env, rec, total_valor), Markup('100.0 %')],
                     estilo='border-top:2px solid currentColor;', fuerte=True)
     html = _titulo('Costo del ticket', 'Suma de lo que costó: plan, requisiciones de pago (lo facturado o pagado), trabajos y vehículo.')

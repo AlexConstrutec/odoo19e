@@ -239,3 +239,7 @@ Modelo `construtec.sale.order.mirror` (Facturación > Clientes > Pedidos (Commun
   y "Cómo se formó el costo de las requisiciones" (facturas, pagos, traslados). Margen %, margen monto e IVA siguen siendo campos editables debajo (solo Finanzas/Comercial).
 - Por tipo (`costo_viaticos`, `costo_materiales`, `costo_pago_directo`) ahora se guarda el **costo real** (facturado o pagado) de las requisiciones de ese tipo, no el monto pedido: las sub-filas suman las Requisiciones de pago;
   si hubiera otro tipo, aparece "Otros tipos". Migración `19.0.1.22.0` recalcula esos campos y los del proyecto.
+
+
+## El Costo Total llega de Community (19.0.1.16.0, 2026-12-29)
+- `sync_from_community` guarda el `costo_general` de Community (`costo_community`) y ese es el Costo Total: la regla de qué cobra cada plan vive solo en Community. Tickets sin ese dato se calculan como antes.

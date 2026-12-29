@@ -33,6 +33,10 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         help='Lo que vale el servicio según el Plan de Servicio del Ticket en Community (tickets '
              'consumidos con recargos × precio por ticket del cliente), tal como llegó en el último '
              'empuje - un espejo, no algo calculado aquí.')
+    costo_community = fields.Monetary(
+        string='Costo Total de Community', currency_field='currency_id', readonly=True,
+        help='Costo Total que calculó Community (con lo que cobra el plan de servicio). Es el que manda.')
+    calculo_community = fields.Boolean(readonly=True, help='Este ticket ya recibió el total de Community.')
     costo_total = fields.Monetary(
         string='Costo por Requisiciones de Pago', currency_field='currency_id',
         compute='_compute_costeo_real', store=True,
@@ -243,10 +247,12 @@ class ConstructecHelpdeskTicketMirror(models.Model):
             rec.costo_real = sum(vigentes.mapped('costo_real'))
             rec.costo_total = rec.costo_real
 
-    @api.depends('costo_plan', 'costo_real', 'costo_intervenciones', 'costo_vehiculo')
+    @api.depends('costo_plan', 'costo_real', 'costo_intervenciones', 'costo_vehiculo', 'costo_community',
+                 'calculo_community')
     def _compute_costo_general(self):
         for rec in self:
-            rec.costo_general = rec.costo_plan + rec.costo_real + rec.costo_intervenciones + rec.costo_vehiculo
+            rec.costo_general = rec.costo_community if rec.calculo_community else (
+                rec.costo_plan + rec.costo_real + rec.costo_intervenciones + rec.costo_vehiculo)
 
     @api.depends('costo_general', 'margen_porcentaje')
     def _compute_margen_monto(self):
@@ -392,9 +398,11 @@ class ConstructecHelpdeskTicketMirror(models.Model):
         if not number:
             raise ValueError('Falta number - no se puede actualizar sin la clave de upsert.')
         vals = dict(vals, received_date=fields.Datetime.now())
-        # Calculados aquí desde 2026-11-17: se ignora lo que Community mande (versiones viejas aún lo envían).
+        # El Costo por Requisiciones se sigue calculando aquí; el Costo Total lo manda Community (2026-12-29),
+        # porque allá está la regla de qué cobra cada plan.
         vals.pop('costo_total', None)
-        vals.pop('costo_general', None)
+        if 'costo_general' in vals:
+            vals.update(costo_community=vals.pop('costo_general'), calculo_community=True)
         # Con porcentaje, el monto del margen lo calcula Enterprise con SU costo (no el de Community).
         if vals.get('margen_porcentaje'):
             vals.pop('margen_monto', None)
