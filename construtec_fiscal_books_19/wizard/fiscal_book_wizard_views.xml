@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_fiscal_book_wizard_form" model="ir.ui.view">
+        <field name="name">construtec.fiscal.book.wizard.form</field>
+        <field name="model">construtec.fiscal.book.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Informes formales">
+                <group>
+                    <group>
+                        <field name="book" widget="radio"/>
+                        <field name="output" widget="radio" options="{'horizontal': true}"/>
+                    </group>
+                    <group>
+                        <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                        <field name="con_encabezado"/>
+                        <field name="folio_start" invisible="not con_encabezado"/>
+                        <field name="journal_type" invisible="1"/>
+                        <field name="journal_ids" widget="many2many_tags" options="{'no_create': True}"
+                               domain="[('company_id', '=', company_id), ('type', '=', journal_type)]"/>
+                    </group>
+                </group>
+                <group string="Buscar (opcional: saca un listado, no el libro)">
+                    <group>
+                        <field name="partner_id" options="{'no_create': True}"/>
+                        <field name="autorizacion"/>
+                    </group>
+                    <group>
+                        <field name="serie"/>
+                        <field name="numero"/>
+                    </group>
+                </group>
+                <field name="preview" nolabel="1" invisible="not preview"/>
+                <group invisible="not data">
+                    <field name="name" invisible="1"/>
+                    <field name="data" filename="name" string="Descargar"/>
+                </group>
+                <footer>
+                    <button name="action_generate" type="object" string="Generar" class="btn-primary"/>
+                    <button name="action_review" type="object" string="Revisar antes"/>
+                    <button special="cancel" string="Cerrar"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_fiscal_book_wizard" model="ir.actions.act_window">
+        <field name="name">Informes formales</field>
+        <field name="res_model">construtec.fiscal.book.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

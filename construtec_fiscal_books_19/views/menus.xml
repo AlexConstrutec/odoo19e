@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_fiscal_books_root" name="Informes formales" parent="account.menu_finance_reports"
+              sequence="85" groups="account.group_account_invoice"/>
+    <menuitem id="menu_fiscal_book_wizard" name="Libros de Compras y Ventas" parent="menu_fiscal_books_root"
+              action="action_fiscal_book_wizard" sequence="1"/>
+    <menuitem id="menu_fiscal_book_issue" parent="menu_fiscal_books_root"
+              action="action_fiscal_book_issue" sequence="2"/>
+</odoo>

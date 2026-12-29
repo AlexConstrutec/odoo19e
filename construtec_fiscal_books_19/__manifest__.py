@@ -1,0 +1,20 @@
+{
+    'name': 'Construtec Libros Fiscales (Guatemala)',
+    'version': '19.0.1.1.0',
+    'category': 'Accounting/Accounting',
+    'summary': 'Libro de Compras y Libro de Ventas del IVA en Excel y PDF',
+    'author': 'Alex Martínez',
+    'license': 'LGPL-3',
+    'depends': ['account', 'construtec_account_19'],
+    'data': [
+        'security/ir.model.access.csv',
+        'security/rules.xml',
+        'report/fiscal_book_report.xml',
+        'wizard/fiscal_book_wizard_views.xml',
+        'views/fiscal_book_issue_views.xml',
+        'views/account_move_views.xml',
+        'views/menus.xml',
+    ],
+    'installable': True,
+    'application': False,
+}

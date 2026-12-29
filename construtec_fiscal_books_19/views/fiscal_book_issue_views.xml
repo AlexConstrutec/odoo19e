@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_fiscal_book_issue_list" model="ir.ui.view">
+        <field name="name">construtec.fiscal.book.issue.list</field>
+        <field name="model">construtec.fiscal.book.issue</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0">
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="book"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="folio_start"/>
+                <field name="folio_end"/>
+                <field name="document_count"/>
+                <field name="amount_iva"/>
+                <field name="amount_total"/>
+                <field name="create_uid" string="Generado por"/>
+                <field name="create_date" string="Generado el"/>
+                <field name="attachment_name" column_invisible="1"/>
+                <field name="attachment" filename="attachment_name" widget="binary"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_fiscal_book_issue" model="ir.actions.act_window">
+        <field name="name">Libros emitidos (folios)</field>
+        <field name="res_model">construtec.fiscal.book.issue</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

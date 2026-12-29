@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_fiscal_book" model="report.paperformat">
+        <field name="name">Libros fiscales (oficio horizontal)</field>
+        <field name="format">Legal</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">7</field>
+        <field name="margin_bottom">7</field>
+        <field name="margin_left">6</field>
+        <field name="margin_right">6</field>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_fiscal_book" model="ir.actions.report">
+        <field name="name">Libro fiscal</field>
+        <field name="model">construtec.fiscal.book.wizard</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">construtec_fiscal_books_19.report_fiscal_book</field>
+        <field name="paperformat_id" ref="paperformat_fiscal_book"/>
+    </record>
+
+    <template id="fiscal_book_header">
+        <div t-if="book['header']" style="text-align: right; font-weight: bold;">
+            Folio: <t t-out="folio"/>
+        </div>
+        <div t-if="book['header'] or book['consulta']" style="text-align: center;">
+            <div style="font-weight: bold; font-size: 11px;">
+                <t t-if="book['consulta']">LISTADO FILTRADO (no es el libro) - </t><t t-out="book['title']"/>
+            </div>
+            <div style="font-weight: bold;"><t t-out="book['company']"/></div>
+            <div>NIT: <t t-out="book['nit']"/></div>
+            <div><t t-out="book['period']"/> - Cifras expresadas en quetzales</div>
+        </div>
+    </template>
+
+    <template id="fiscal_book_totals">
+        <tr style="font-weight: bold;">
+            <td t-att-colspan="len(book['text_keys'])" style="text-align: right;"><t t-out="caption"/></td>
+            <td t-foreach="book['amount_keys']" t-as="key" style="text-align: right;"><t t-out="money(values[key])"/></td>
+        </tr>
+    </template>
+
+    <template id="report_fiscal_book">
+        <t t-call="web.basic_layout">
+            <div class="page" style="font-family: Arial; font-size: 8px; color: #000;">
+                <style>
+                    table.fb { width: 100%; border-collapse: collapse; margin-top: 6px; }
+                    table.fb th, table.fb td { border: 1px solid #555; padding: 1px 2px; white-space: nowrap; overflow: hidden; }
+                    table.fb th { background: #DDEBF7; text-align: center; white-space: normal; }
+                </style>
+                <t t-foreach="book['pages']" t-as="page">
+                    <div t-att-style="'' if page['last'] else 'page-break-after: always;'">
+                        <t t-call="construtec_fiscal_books_19.fiscal_book_header">
+                            <t t-set="folio" t-value="page['folio']"/>
+                        </t>
+                        <table class="fb">
+                            <thead>
+                                <tr>
+                                    <th t-foreach="book['columns']" t-as="column">
+                                        <t t-if="column[2]"><t t-out="column[2]"/><br/></t>
+                                        <t t-if="column[3]"><t t-out="column[3]"/><br/></t>
+                                        <t t-out="column[1]"/>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-if="page['vienen']">
+                                    <t t-call="construtec_fiscal_books_19.fiscal_book_totals">
+                                        <t t-set="caption" t-value="'VIENEN'"/>
+                                        <t t-set="values" t-value="page['vienen']"/>
+                                    </t>
+                                </t>
+                                <tr t-foreach="page['rows']" t-as="line">
+                                    <td t-foreach="book['text_keys']" t-as="key">
+                                        <t t-out="line[key][:36] if key == 'nombre' else line[key]"/>
+                                    </td>
+                                    <td t-foreach="book['amount_keys']" t-as="key" style="text-align: right;">
+                                        <t t-out="money(line[key])"/>
+                                    </td>
+                                </tr>
+                                <t t-call="construtec_fiscal_books_19.fiscal_book_totals">
+                                    <t t-set="caption" t-value="'TOTALES' if page['last'] else 'VAN'"/>
+                                    <t t-set="values" t-value="page['van']"/>
+                                </t>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+                <div t-att-style="'page-break-before: always;' if book['summary_new_page'] else 'page-break-inside: avoid;'">
+                    <t t-if="book['summary_new_page']">
+                        <t t-call="construtec_fiscal_books_19.fiscal_book_header">
+                            <t t-set="folio" t-value="book['folio_end']"/>
+                        </t>
+                    </t>
+                    <t t-foreach="[('RESUMEN POR TIPO DE DOCUMENTO', book['by_type']), ('RESUMEN DEL PERÍODO (art. 38 Reglamento del IVA)', book['linked'])]" t-as="block">
+                        <table class="fb" t-if="block[1]" style="width: 60%;">
+                            <tr><th colspan="5"><t t-out="block[0]"/></th></tr>
+                            <tr><th>Concepto</th><th>Docs.</th><th>Base</th><th>IVA</th><th>Total</th></tr>
+                            <tr t-foreach="block[1]" t-as="item">
+                                <td><t t-out="item['label']"/></td>
+                                <td style="text-align: right;"><t t-out="item['count']"/></td>
+                                <td style="text-align: right;"><t t-out="money(item['base'])"/></td>
+                                <td style="text-align: right;"><t t-out="money(item['iva'])"/></td>
+                                <td style="text-align: right;"><t t-out="money(item['total'])"/></td>
+                            </tr>
+                        </table>
+                    </t>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>
