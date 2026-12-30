@@ -1199,3 +1199,8 @@ La migración llena lo ya importado. En combustibles `MontoGravable` no incluye 
 El tipo solo se guardaba al crear el producto del catálogo, así que los creados antes de que existiera
 el campo quedaban vacíos (y fuera de las listas de Materiales y Mano de obra). Ahora se completa también
 cuando llega una compra nueva, y la migración lo rellena desde el `BienOServicio` del XML guardado.
+
+## Productos de facturas anteriores al catálogo (19.0.1.17.0)
+
+El catálogo solo registraba documentos nuevos. La migración crea, a partir de las líneas de compra ya
+guardadas, los productos (proveedor + nombre) que faltaban, con el último precio; no toca los existentes.
