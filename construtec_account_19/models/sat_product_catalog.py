@@ -169,6 +169,8 @@ class ConstructecSatProductCatalog(models.Model):
             cambio = True
         elif fecha:
             vals = {}
+            if not entry.bien_o_servicio and line.bien_o_servicio:
+                vals['bien_o_servicio'] = line.bien_o_servicio
             if not entry.primera_fecha_compra or fecha < entry.primera_fecha_compra:
                 vals['primera_fecha_compra'] = fecha
             if not entry.ultima_fecha_compra or fecha >= entry.ultima_fecha_compra:

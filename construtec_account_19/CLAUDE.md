@@ -1193,3 +1193,9 @@ Directo.
 cantidad × precio − descuento − IVA. El catálogo de proveedores lleva `precio_referencia_sin_iva` y
 `precio_referencia_neto` (pagado con IVA por unidad) de la última compra; `precio_referencia` no cambia.
 La migración llena lo ya importado. En combustibles `MontoGravable` no incluye el IDP.
+
+## Tipo Bien/Servicio de productos antiguos (19.0.1.16.2)
+
+El tipo solo se guardaba al crear el producto del catálogo, así que los creados antes de que existiera
+el campo quedaban vacíos (y fuera de las listas de Materiales y Mano de obra). Ahora se completa también
+cuando llega una compra nueva, y la migración lo rellena desde el `BienOServicio` del XML guardado.
