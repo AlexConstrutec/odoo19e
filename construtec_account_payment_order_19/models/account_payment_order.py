@@ -1466,12 +1466,14 @@ class AccountPaymentOrder(models.Model):
         el monto varía por Orden de Pago."""
         self.ensure_one()
         threshold = self.company_id.payment_order_approval_threshold or 0.0
-        if self.total_acreditar >= threshold:
+        # Pago Directo sin factura: no hay líneas que sumar, el importe es el Monto capturado.
+        importe = self.total_acreditar or (self.monto if self.tipo == 'pago_directo' else 0.0)
+        if importe >= threshold:
             if not self.env.user.has_group(APPROVER_ALTO_GROUP_XMLID):
                 raise AccessError(self.env._(
                     'La Orden %(name)s (Q%(monto).2f) es mayor o igual al umbral de '
                     'Q%(umbral).2f - solo un Aprobador Nivel Alto (Gerente de Área) puede '
-                    'aprobarla.', name=self.name, monto=self.total_acreditar, umbral=threshold))
+                    'aprobarla.', name=self.name, monto=importe, umbral=threshold))
         elif not self.env.user.has_group(APPROVER_MEDIO_GROUP_XMLID):
             raise AccessError(self.env._(
                 'Solo un Aprobador Nivel Medio (Jefe de Área) o superior puede aprobar '
@@ -1631,9 +1633,11 @@ class AccountPaymentOrder(models.Model):
                 raise UserError(self.env._(
                     'Enviar solo aplica a Órdenes de Pago de tipo Anticipo o Pago Directo.'))
             if rec.tipo == 'pago_directo':
-                if not rec.factura_mirror_ids:
+                if not rec.factura_mirror_ids and not rec.monto:
                     raise UserError(self.env._(
-                        'Agregue al menos una factura antes de enviar la Requisición de Pago.'))
+                        'Agregue al menos una factura antes de enviar la Requisición de Pago o, si '
+                        'el pago es sin factura (por ejemplo, un anticipo a un contratista), '
+                        'indique el Monto.'))
                 for mirror in rec.factura_mirror_ids:
                     rec._check_factura_mirror_disponible(mirror)
             if rec.tipo == 'anticipo_viaticos' and not rec.viaticos_line_ids:
@@ -1953,6 +1957,10 @@ class AccountPaymentOrder(models.Model):
             'periodo_al': self.periodo_al and self.periodo_al.isoformat() or False,
             'observaciones': self.observaciones or '',
             'anticipo_previo': self.anticipo_previo,
+            # Pago Directo sin factura (anticipo a contratista): el monto lo captura quien solicita.
+            # Con facturas el monto sigue sin viajar, como siempre.
+            **({'monto': self.monto} if (
+                self.tipo == 'pago_directo' and not self.factura_mirror_ids) else {}),
             'proveedor_materiales_name': self.proveedor_materiales_name or '',
             'tecnico_deposito_enterprise_ref': (
                 _resolve_employee_for_partner(self.tecnico_deposito_partner_id, self.company_id)
@@ -2097,7 +2105,9 @@ class AccountPaymentOrder(models.Model):
             raise UserError(self.env._('Define el Diario antes de Conciliar/Liquidar.'))
         if self.tipo == 'pago_directo' and not self.factura_todas_ids:
             raise UserError(self.env._(
-                'Un Pago Directo debe incluir al menos una factura.'))
+                'Un Pago Directo sin factura (por ejemplo, un anticipo a un contratista) se liquida '
+                'hasta que llegue su factura: vincúlela a esta requisición y vuelva a Liquidar. '
+                'Mientras tanto, el pago se registra con "Crear Pago".'))
         if self.tipo == 'pago_directo' and self.state == 'aprobado':
             # Facturas ya pagadas desde la propia factura (p. ej. mientras la requisición seguía
             # Enviada): se toman esos pagos y, si ya no queda saldo, se liquida sin neteo.
@@ -2454,6 +2464,9 @@ class AccountPaymentOrder(models.Model):
             for f in self.factura_todas_ids.filtered(lambda f: f.state == 'posted'))
         ya_pagado = sum(self.pago_ids.filtered(
             lambda p: p.state in ('in_process', 'paid')).mapped('amount'))
+        if self.tipo == 'pago_directo' and not self.factura_todas_ids:
+            # Sin factura todavía: se paga el Monto solicitado, a la cuenta por pagar del contacto.
+            total_facturas = self.monto or 0.0
         faltante = total_facturas - ya_pagado
         if self.currency_id.is_zero(faltante):
             raise UserError(self.env._(

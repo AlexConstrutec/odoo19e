@@ -149,6 +149,15 @@
                         </group>
                     </group>
 
+                    <!-- Pago Directo sin factura (anticipo a contratista): el Monto se captura aquí. -->
+                    <group invisible="tipo != 'pago_directo' or factura_mirror_ids or factura_todas_ids">
+                        <group>
+                            <field name="monto"
+                                   required="tipo == 'pago_directo' and not es_procesador"
+                                   readonly="state not in ('borrador', 'aprobado')"/>
+                        </group>
+                    </group>
+
                     <group invisible="tipo not in ('anticipo', 'anticipo_viaticos', 'anticipo_materiales')">
                         <group>
                             <field name="monto"
